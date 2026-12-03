@@ -14,6 +14,33 @@ private enum TestError: Error, Equatable {
     case transient
 }
 
+/// An encryption scheme with a real in-memory key cache, whose key derivation can
+/// run a hook first. The hook stands in for something happening while the
+/// (slow, Argon2-based) derivation is in flight, such as the session being locked.
+private final class LockableKeyScheme: EncryptionScheme, @unchecked Sendable {
+    nonisolated(unsafe) var onDerive: (() async -> Void)?
+    nonisolated(unsafe) private(set) var keyIsCached = false
+
+    func deriveAndCacheKey(plainPin: String, hashedPin: HashedPin) async throws {
+        await onDerive?()
+        keyIsCached = true
+    }
+
+    func evictKey() async { keyIsCached = false }
+
+    func encryptToFile(plain: Data, targetFile: URL) async throws {}
+    func encryptToFile(plain: Data, keyBytes: Data, targetFile: URL) async throws {}
+    func encrypt(plain: Data, keyBytes: Data) async throws -> Data { plain }
+    func encryptWithKeyAlias(plain: Data, keyAlias: String) async throws -> Data { plain }
+    func decryptWithKeyAlias(encrypted: Data, keyAlias: String) async throws -> Data { encrypted }
+    func decryptFile(_ encryptedFile: URL) async throws -> Data { Data() }
+    func getDerivedKey() async throws -> Data { Data() }
+    func deriveKey(plainPin: String, hashedPin: HashedPin) async throws -> Data { Data() }
+    func createKey(plainPin: String, hashedPin: HashedPin) async throws {}
+    func securityFailureReset() async { keyIsCached = false }
+    func activatePoisonPill(oldPin: HashedPin?) {}
+}
+
 @MainActor
 final class VerifyPinUseCaseTests: XCTestCase {
 
@@ -85,7 +112,8 @@ final class VerifyPinUseCaseTests: XCTestCase {
     private func makeCorrectPinUseCase(
         pin: String,
         derivationThrows: Bool,
-        persistedFailedAttempts: Int = 0
+        persistedFailedAttempts: Int = 0,
+        scheme customScheme: EncryptionScheme? = nil
     ) -> Harness {
         let hashedPin = HashedPin(hash: "h", salt: "s")
 
@@ -125,7 +153,7 @@ final class VerifyPinUseCaseTests: XCTestCase {
             authRepository: authRepo,
             imageRepository: imageRepo,
             pinRepository: pinRepo,
-            encryptionScheme: scheme,
+            encryptionScheme: customScheme ?? scheme,
             authorizePinUseCase: AuthorizePinUseCase(authRepository: authRepo, pinRepository: pinRepo)
         )
         return Harness(sut: sut, authRepo: authRepo, pinRepo: pinRepo, settings: settings, scheme: scheme)
@@ -158,6 +186,34 @@ final class VerifyPinUseCaseTests: XCTestCase {
 
         guard case .success = result else { return XCTFail("Expected .success, got \(result)") }
         XCTAssertEqual(currentlyAuthorized(authRepo), true)
+    }
+
+    // MARK: - Session locked while the key is being derived (docs/tla/FINDINGS.md, finding 3)
+
+    func test_verifyPin_whenSessionIsLockedDuringKeyDerivation_doesNotLeaveTheKeyCached() async throws {
+        // The session is authorized before the key is derived. If it is locked
+        // meanwhile (app backgrounded), invalidateSession() evicts a key that is
+        // not cached yet, and the derivation then caches it behind the lock screen.
+        let scheme = LockableKeyScheme()
+        let h = makeCorrectPinUseCase(pin: "1234", derivationThrows: false, scheme: scheme)
+        scheme.onDerive = { [authRepo = h.authRepo] in await authRepo.revokeAuthorization() }
+
+        let result = await h.sut.verifyPin("1234")
+
+        guard case .failure = result else { return XCTFail("Expected .failure, got \(result)") }
+        XCTAssertEqual(currentlyAuthorized(h.authRepo), false)
+        XCTAssertFalse(scheme.keyIsCached, "no decryption key may stay in memory behind the lock screen")
+    }
+
+    func test_verifyPin_whenSessionStaysAuthorizedDuringKeyDerivation_keepsTheKey() async throws {
+        let scheme = LockableKeyScheme()
+        let h = makeCorrectPinUseCase(pin: "1234", derivationThrows: false, scheme: scheme)
+
+        let result = await h.sut.verifyPin("1234")
+
+        guard case .success = result else { return XCTFail("Expected .success, got \(result)") }
+        XCTAssertEqual(currentlyAuthorized(h.authRepo), true)
+        XCTAssertTrue(scheme.keyIsCached)
     }
 
     // MARK: - Lockout is enforced where the PIN is checked (docs/tla/FINDINGS.md, finding 1)

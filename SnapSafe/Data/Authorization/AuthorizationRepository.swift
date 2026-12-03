@@ -33,6 +33,10 @@ final class AuthorizationRepository {
         $isAuthorizedValue.eraseToAnyPublisher()
     }
 
+    /// Whether the session is authorized right now. A plain read of the flag, with
+    /// no expiry check and no side effects, for callers that must re-check after an await.
+    var isSessionAuthorized: Bool { isAuthorizedValue }
+
     // MARK: - Timestamps
     // Monotonic baselines for elapsed-time decisions. Using wall-clock here would
     // let an attacker bypass session timeout or PIN backoff by changing the device

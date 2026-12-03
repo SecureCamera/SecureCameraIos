@@ -112,6 +112,18 @@ final class VerifyPinUseCase: @unchecked Sendable {
             return .failure(error)
         }
 
+        // Key derivation is slow, and the session was authorized before it
+        // started. If the session was locked meanwhile (e.g. the app was
+        // backgrounded), invalidateSession() evicted a key that was not cached
+        // yet, and the derivation above has just cached it behind the lock
+        // screen. Check again now and evict it. A lock that lands after this
+        // point evicts the key itself.
+        if !(await authRepo.isSessionAuthorized) {
+            Logger.security.warning("Session was locked during key derivation: evicting the freshly cached key")
+            await encryptionScheme.evictKey()
+            return .failure(CancellationError())
+        }
+
         Logger.security.info("PIN verification successful")
         return .success
     }
