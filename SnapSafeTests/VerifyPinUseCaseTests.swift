@@ -28,6 +28,7 @@ final class VerifyPinUseCaseTests: XCTestCase {
         given(pinRepo).verifySecurityPin(.value(pin)).willReturn(true)
 
         let settings = MockSettingsDataSource()
+        given(settings).getFailedPinAttempts().willReturn(0)
         given(settings).setFailedPinAttempts(.value(0)).willReturn()
         given(settings).setLastFailedAttemptTimestamp(.value(0)).willReturn()
 
@@ -73,10 +74,19 @@ final class VerifyPinUseCaseTests: XCTestCase {
 
     /// Builds a use case whose PIN is correct and whose key derivation either
     /// succeeds or throws, and returns it with the repository that owns the session flag.
+    private struct Harness {
+        let sut: VerifyPinUseCase
+        let authRepo: AuthorizationRepository
+        let pinRepo: MockPinRepository
+        let settings: MockSettingsDataSource
+        let scheme: MockEncryptionScheme
+    }
+
     private func makeCorrectPinUseCase(
         pin: String,
-        derivationThrows: Bool
-    ) -> (sut: VerifyPinUseCase, authRepo: AuthorizationRepository) {
+        derivationThrows: Bool,
+        persistedFailedAttempts: Int = 0
+    ) -> Harness {
         let hashedPin = HashedPin(hash: "h", salt: "s")
 
         let pinRepo = MockPinRepository()
@@ -85,8 +95,10 @@ final class VerifyPinUseCaseTests: XCTestCase {
         given(pinRepo).verifySecurityPin(.value(pin)).willReturn(true)
 
         let settings = MockSettingsDataSource()
+        given(settings).getFailedPinAttempts().willReturn(persistedFailedAttempts)
         given(settings).setFailedPinAttempts(.value(0)).willReturn()
         given(settings).setLastFailedAttemptTimestamp(.any).willReturn()
+        given(settings).incrementFailedPinAttempts().willReturn(persistedFailedAttempts + 1)
 
         let scheme = MockEncryptionScheme()
         if derivationThrows {
@@ -116,7 +128,7 @@ final class VerifyPinUseCaseTests: XCTestCase {
             encryptionScheme: scheme,
             authorizePinUseCase: AuthorizePinUseCase(authRepository: authRepo, pinRepository: pinRepo)
         )
-        return (sut, authRepo)
+        return Harness(sut: sut, authRepo: authRepo, pinRepo: pinRepo, settings: settings, scheme: scheme)
     }
 
     private func currentlyAuthorized(_ authRepo: AuthorizationRepository) -> Bool? {
@@ -129,7 +141,8 @@ final class VerifyPinUseCaseTests: XCTestCase {
     func test_verifyPin_whenKeyDerivationFails_leavesSessionUnauthorized() async throws {
         // Otherwise the app reacts to "authorized" and navigates in while the
         // sheet reports a retryable error, with no key to decrypt anything.
-        let (sut, authRepo) = makeCorrectPinUseCase(pin: "1234", derivationThrows: true)
+        let h = makeCorrectPinUseCase(pin: "1234", derivationThrows: true)
+        let (sut, authRepo) = (h.sut, h.authRepo)
 
         let result = await sut.verifyPin("1234")
 
@@ -138,12 +151,62 @@ final class VerifyPinUseCaseTests: XCTestCase {
     }
 
     func test_verifyPin_whenKeyDerivationSucceeds_authorizesSession() async throws {
-        let (sut, authRepo) = makeCorrectPinUseCase(pin: "1234", derivationThrows: false)
+        let h = makeCorrectPinUseCase(pin: "1234", derivationThrows: false)
+        let (sut, authRepo) = (h.sut, h.authRepo)
 
         let result = await sut.verifyPin("1234")
 
         guard case .success = result else { return XCTFail("Expected .success, got \(result)") }
         XCTAssertEqual(currentlyAuthorized(authRepo), true)
+    }
+
+    // MARK: - Lockout is enforced where the PIN is checked (docs/tla/FINDINGS.md, finding 1)
+
+    func test_verifyPin_atAttemptLimit_refusesEvenTheCorrectPin_withoutEvaluatingAnything() async throws {
+        // A wipe is due (or running). A correct guess in that window must not
+        // unlock, must not reset the counter that says the wipe is due, and must
+        // not even be compared with the stored PIN.
+        let limit = AuthorizationRepository.MAX_FAILED_ATTEMPTS
+        let h = makeCorrectPinUseCase(pin: "1234", derivationThrows: false, persistedFailedAttempts: limit)
+
+        let result = await h.sut.verifyPin("1234")
+
+        guard case .invalidPin(let failedAttempts) = result else {
+            return XCTFail("Expected .invalidPin, got \(result)")
+        }
+        XCTAssertEqual(failedAttempts, limit, "must report the limit so the caller (re)triggers the wipe")
+        XCTAssertEqual(currentlyAuthorized(h.authRepo), false)
+        verify(h.pinRepo).verifySecurityPin(.any).called(.never)
+        verify(h.pinRepo).hasPoisonPillPin().called(.never)
+        verify(h.scheme).deriveAndCacheKey(plainPin: .any, hashedPin: .any).called(.never)
+        verify(h.settings).setFailedPinAttempts(.any).called(.never)
+        verify(h.settings).incrementFailedPinAttempts().called(.never)
+    }
+
+    func test_verifyPin_aboveAttemptLimit_isAlsoRefused() async throws {
+        let over = AuthorizationRepository.MAX_FAILED_ATTEMPTS + 3
+        let h = makeCorrectPinUseCase(pin: "1234", derivationThrows: false, persistedFailedAttempts: over)
+
+        let result = await h.sut.verifyPin("1234")
+
+        guard case .invalidPin(let failedAttempts) = result else {
+            return XCTFail("Expected .invalidPin, got \(result)")
+        }
+        XCTAssertEqual(failedAttempts, over)
+        verify(h.pinRepo).verifySecurityPin(.any).called(.never)
+    }
+
+    func test_verifyPin_oneBelowAttemptLimit_stillEvaluatesNormally() async throws {
+        let h = makeCorrectPinUseCase(
+            pin: "1234",
+            derivationThrows: false,
+            persistedFailedAttempts: AuthorizationRepository.MAX_FAILED_ATTEMPTS - 1
+        )
+
+        let result = await h.sut.verifyPin("1234")
+
+        guard case .success = result else { return XCTFail("Expected .success, got \(result)") }
+        XCTAssertEqual(currentlyAuthorized(h.authRepo), true)
     }
 
     func test_verifyPin_onInvalidPin_incrementsCounterExactlyOnce_andReturnsNewCount() async throws {
@@ -213,6 +276,7 @@ final class VerifyPinUseCaseTests: XCTestCase {
         given(pinRepo).verifySecurityPin(.value(pin)).willReturn(true)
 
         let settings = MockSettingsDataSource()
+        given(settings).getFailedPinAttempts().willReturn(0)
         given(settings).setFailedPinAttempts(.value(0)).willReturn()
         given(settings).setLastFailedAttemptTimestamp(.value(0)).willReturn()
 

@@ -52,6 +52,23 @@ final class VerifyPinUseCase: @unchecked Sendable {
     ///   transient failure). Callers should surface `.failure` as a retryable error
     ///   without counting it as a failed attempt.
     func verifyPin(_ pin: String) async -> PinVerificationResult {
+        // Enforce the lockout where the PIN is checked, from the persisted
+        // counter (level-triggered), not only from the UI's reaction to the
+        // attempt that crossed the limit. Once the limit is reached a wipe is
+        // due or running, and a correct guess in that window must neither
+        // unlock nor reset the counter that says the wipe is due. Reporting the
+        // count makes the caller (re)trigger the wipe, which also finishes one
+        // that was interrupted. Nothing is evaluated: not the poison pill, not
+        // the PIN.
+        let persistedAttempts = await authRepo.getFailedAttempts()
+        let limit = await AuthorizationRepository.MAX_FAILED_ATTEMPTS
+        if persistedAttempts >= limit {
+            Logger.security.critical("PIN verification refused: failed-attempt limit already reached", metadata: [
+                "attemptCount": .stringConvertible(persistedAttempts)
+            ])
+            return .invalidPin(failedAttempts: persistedAttempts)
+        }
+
         // Check for poison pill PIN first. Short-circuit on hasPoisonPillPin
         // so we don't run a second Argon2 verification each attempt and don't
         // leak a timing oracle revealing whether a poison pill is configured.
