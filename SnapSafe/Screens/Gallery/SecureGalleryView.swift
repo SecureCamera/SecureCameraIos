@@ -29,6 +29,8 @@ struct SecureGalleryView: View {
     @StateObject private var viewModel: MixedMediaGalleryViewModel
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var nav: AppNavigationState
+    @State private var showPhotosPicker = false
+    @State private var showFileImporter = false
 
     let onDismiss: (() -> Void)?
 
@@ -184,14 +186,15 @@ struct SecureGalleryView: View {
             ToolbarItemGroup(placement: .bottomBar) {
                 switch viewModel.selectionMode {
                 case .none:
-                    // Parameterless form: same out-of-process picker, but the
-                    // binary carries no PHPhotoLibrary reference for App Store
-                    // upload scanning to flag.
-                    PhotosPicker(selection: $viewModel.pickerItems, matching: .any(of: [.images, .videos])) {
+                    Menu {
+                        Button("Photo Library", systemImage: "photo.on.rectangle") {
+                            showPhotosPicker = true
+                        }
+                        Button("Files", systemImage: "folder") {
+                            showFileImporter = true
+                        }
+                    } label: {
                         Label("Import", systemImage: "square.and.arrow.down")
-                    }
-                    .onChange(of: viewModel.pickerItems) { _, newItems in
-                        viewModel.processPickerItems(newItems)
                     }
 
                     Spacer()
@@ -242,6 +245,37 @@ struct SecureGalleryView: View {
                 nav.navigate(to: .photoDetail(allMedia: viewModel.mediaItems, initialIndex: initialIndex))
             }
         }
+        // Parameterless-library form: same out-of-process picker, but the
+        // binary carries no PHPhotoLibrary reference for App Store upload
+        // scanning to flag.
+        .photosPicker(
+            isPresented: $showPhotosPicker,
+            selection: $viewModel.pickerItems,
+            matching: .any(of: [.images, .videos])
+        )
+        .onChange(of: viewModel.pickerItems) { _, newItems in
+            viewModel.processPickerItems(newItems)
+        }
+        .fileImporter(
+            isPresented: $showFileImporter,
+            allowedContentTypes: [.image, .movie],
+            allowsMultipleSelection: true
+        ) { result in
+            viewModel.importFiles(from: result)
+        }
+        .alert(
+            "Import",
+            isPresented: Binding(
+                get: { viewModel.importProblemMessage != nil },
+                set: { if !$0 { viewModel.importProblemMessage = nil } }
+            ),
+            actions: {
+                Button("OK", role: .cancel) {}
+            },
+            message: {
+                Text(viewModel.importProblemMessage ?? "")
+            }
+        )
         .alert(
             viewModel.deleteAlertTitle,
             isPresented: $viewModel.showDeleteConfirmation,
