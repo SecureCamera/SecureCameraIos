@@ -385,7 +385,7 @@ final class VideoPlayerViewModel: ObservableObject {
                 // Carry the current mute state onto the freshly created player.
                 player.isMuted = self.isMuted
 
-                let autoPlay = UserDefaults.standard.object(forKey: "autoPlayVideos") as? Bool ?? false
+                let autoPlay = VideoPlaybackPreferences.isAutoPlayEnabled()
                 if autoPlay {
                     player.play()
                     self.isPlaying = true

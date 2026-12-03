@@ -17,7 +17,7 @@ struct SettingsView: View {
     @AppStorage("appearanceMode") private var appearanceMode: AppearanceMode = .system
 
     // Whether videos begin playing automatically when swiped to in the detail view.
-    @AppStorage("autoPlayVideos") private var autoPlayVideos = true
+    @AppStorage(VideoPlaybackPreferences.autoPlayKey) private var autoPlayVideos = VideoPlaybackPreferences.autoPlayDefault
     
     // ViewModel
     @StateObject private var viewModel = SettingsViewModel()
