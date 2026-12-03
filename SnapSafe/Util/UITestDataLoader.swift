@@ -8,6 +8,7 @@
 //
 
 import UIKit
+import ImageIO
 import CoreLocation
 
 /// Loads test data for UI testing and screenshots
@@ -21,34 +22,21 @@ class UITestDataLoader {
         print("Loading sample images for UI testing...")
 
         // Check if we already have photos (don't reload if gallery already has images)
-        let existing = repository.getPhotos()
+        let existing = await repository.getPhotos()
         if !existing.isEmpty {
             print("Gallery already has \(existing.count) photos, skipping sample data load")
             return
         }
 
-        // Generate and save 5 sample images with different characteristics
-        let sampleImages = [
-            (image: generateSampleImage(color: .systemBlue, text: "Mountain", size: CGSize(width: 1200, height: 1600)),
-             location: CLLocation(latitude: 40.7128, longitude: -74.0060), // New York
-             title: "Mountain Vista"),
-
-            (image: generateSampleImage(color: .systemGreen, text: "Forest", size: CGSize(width: 1600, height: 1200)),
-             location: CLLocation(latitude: 34.0522, longitude: -118.2437), // Los Angeles
-             title: "Forest Path"),
-
-            (image: generateSampleImage(color: .systemOrange, text: "Sunset", size: CGSize(width: 1600, height: 1200)),
-             location: CLLocation(latitude: 51.5074, longitude: -0.1278), // London
-             title: "Sunset Beach"),
-
-            (image: generateSampleImage(color: .systemPurple, text: "City", size: CGSize(width: 1200, height: 1600)),
-             location: CLLocation(latitude: 35.6762, longitude: 139.6503), // Tokyo
-             title: "City Lights"),
-
-            (image: generateSampleImage(color: .systemTeal, text: "Ocean", size: CGSize(width: 1600, height: 1600)),
-             location: CLLocation(latitude: -33.8688, longitude: 151.2093), // Sydney
-             title: "Ocean View")
-        ]
+        // Prefer real photos from the directory given by -SampleImagesDir (kept outside the
+        // repo); fall back to generated placeholders when it is absent.
+        let sampleImages: [(image: UIImage, location: CLLocation?, title: String)]
+        let provided = loadProvidedImages()
+        if !provided.isEmpty {
+            sampleImages = provided.map { (image: $0.image, location: nil, title: $0.title) }
+        } else {
+            sampleImages = placeholderImages()
+        }
 
         // Save each image with a staggered timestamp for realistic ordering
         let baseDate = Date().addingTimeInterval(-86400 * 5) // Start 5 days ago
@@ -63,20 +51,86 @@ class UITestDataLoader {
                 rotationDegrees: 0
             )
 
-            do {
-                let photoDef = try await repository.saveImage(
-                    capturedImage,
-                    location: sample.location,
-                    applyRotation: false,
-                    quality: 0.85
-                )
-                print("Saved sample image: \(photoDef.photoName) - \(sample.title)")
-            } catch {
-                print("Failed to save sample image \(sample.title): \(error)")
+            // The encryption key can lag slightly behind the authorized flag right after
+            // unlock, so retry a few times before giving up on a sample.
+            var saved = false
+            for attempt in 1...5 where !saved {
+                do {
+                    let photoDef = try await repository.saveImage(
+                        capturedImage,
+                        location: sample.location,
+                        applyRotation: false,
+                        quality: 0.85
+                    )
+                    print("Saved sample image: \(photoDef.photoName) - \(sample.title)")
+                    saved = true
+                } catch {
+                    print("Attempt \(attempt) failed to save sample image \(sample.title): \(error)")
+                    try? await Task.sleep(for: .seconds(1))
+                }
             }
         }
 
         print("Finished loading \(sampleImages.count) sample images")
+    }
+
+    /// Value following `-SampleImagesDir` on the command line, if any.
+    private static var sampleImagesDirectory: URL? {
+        let args = CommandLine.arguments
+        guard let index = args.firstIndex(of: "-SampleImagesDir"), index + 1 < args.count else { return nil }
+        return URL(fileURLWithPath: args[index + 1], isDirectory: true)
+    }
+
+    /// Photos from `-SampleImagesDir`, sorted by file name and downscaled for speed.
+    private static func loadProvidedImages() -> [(image: UIImage, title: String)] {
+        guard let dir = sampleImagesDirectory,
+              let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+        else { return [] }
+        let supported: Set<String> = ["jpg", "jpeg", "heic", "png"]
+        return files
+            .filter { supported.contains($0.pathExtension.lowercased()) }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            .compactMap { url in
+                downscaledImage(at: url, maxPixelSize: 2400).map { ($0, url.deletingPathExtension().lastPathComponent) }
+            }
+    }
+
+    /// A photo for the camera screen to show in place of the (absent) simulator camera feed.
+    static func cameraBackdropImage() -> UIImage? {
+        guard UITestingHelper.isUITesting else { return nil }
+        // -CameraBackdropFile <file name> picks the photo; otherwise use the first one.
+        let args = CommandLine.arguments
+        if let dir = sampleImagesDirectory,
+           let index = args.firstIndex(of: "-CameraBackdropFile"), index + 1 < args.count {
+            return downscaledImage(at: dir.appending(path: args[index + 1]), maxPixelSize: 2400)
+        }
+        return loadProvidedImages().first?.image
+    }
+
+    private static func downscaledImage(at url: URL, maxPixelSize: Int) -> UIImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+        ]
+        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: cgImage)
+    }
+
+    private static func placeholderImages() -> [(image: UIImage, location: CLLocation?, title: String)] {
+        [
+            (generateSampleImage(color: .systemBlue, text: "Mountain", size: CGSize(width: 1200, height: 1600)),
+             CLLocation(latitude: 40.7128, longitude: -74.0060), "Mountain Vista"),
+            (generateSampleImage(color: .systemGreen, text: "Forest", size: CGSize(width: 1600, height: 1200)),
+             CLLocation(latitude: 34.0522, longitude: -118.2437), "Forest Path"),
+            (generateSampleImage(color: .systemOrange, text: "Sunset", size: CGSize(width: 1600, height: 1200)),
+             CLLocation(latitude: 51.5074, longitude: -0.1278), "Sunset Beach"),
+            (generateSampleImage(color: .systemPurple, text: "City", size: CGSize(width: 1200, height: 1600)),
+             CLLocation(latitude: 35.6762, longitude: 139.6503), "City Lights"),
+            (generateSampleImage(color: .systemTeal, text: "Ocean", size: CGSize(width: 1600, height: 1600)),
+             CLLocation(latitude: -33.8688, longitude: 151.2093), "Ocean View")
+        ]
     }
 
     /// Generate a colored placeholder image with text overlay

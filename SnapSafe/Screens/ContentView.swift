@@ -49,8 +49,14 @@ struct ContentView: View {
         .onChange(of: viewModel.hasCompletedIntro) { _, _ in
             navigateToRootDestination()
         }
-        .onChange(of: viewModel.isAuthenticated) { _, _ in
+        .onChange(of: viewModel.isAuthenticated) { _, isAuthenticated in
             navigateToRootDestination()
+            #if DEBUG
+            // Seed the gallery with sample photos once unlocked so screenshot runs have content.
+            if isAuthenticated && CommandLine.arguments.contains("-SeedSampleData") {
+                Task { await UITestDataLoader.loadSampleImages(repository: Container.shared.secureImageRepository()) }
+            }
+            #endif
         }
         .onReceive(NotificationCenter.default.publisher(for: .openCamera)) { _ in
             // Handle camera intent from Action Button
