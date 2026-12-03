@@ -4,7 +4,7 @@ This directory contains UI tests for SnapSafe, including automated screenshot ge
 
 ## Overview
 
-- **SnapSafeUITests.swift** - Basic UI tests that verify the app launches correctly
+- **SnapSafeUITestsLaunchTests.swift** - Launch smoke test
 - **SnapSafeScreenshotTests.swift** - Comprehensive tests that navigate through the app and generate screenshots
 - **SnapshotHelper.swift** - Fastlane snapshot integration (auto-generated)
 

@@ -35,6 +35,12 @@ final class SnapSafeScreenshotTests: XCTestCase {
 
     @MainActor
     func testGenerateScreenshots() throws {
+        // Screenshots are generated on simulators (fastlane). On a real device the app already
+        // has the owner's PIN and vault, the flow would seed sample photos into it, and Xcode's
+        // test screen recording would trip the app's recording blocker.
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Screenshot generation runs on the simulator only (real devices hold real vault data).")
+        #endif
         setupSnapshot(app)
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "App should launch")
