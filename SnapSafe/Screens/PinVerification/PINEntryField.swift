@@ -41,7 +41,14 @@ struct PINEntryField: UIViewRepresentable {
     func updateUIView(_ uiView: PaddedSecureTextField, context: Context) {
         if uiView.text != text { uiView.text = text }
         uiView.isEnabled = isEnabled
-        uiView.keyboardType = isAlphanumeric ? .default : .numberPad
+        // The PIN type is loaded asynchronously, usually after the field has
+        // already taken focus. UIKit keeps showing the old keyboard until told
+        // to reload, so a stored alphanumeric PIN would still get a number pad.
+        let desiredKeyboard: UIKeyboardType = isAlphanumeric ? .default : .numberPad
+        if uiView.keyboardType != desiredKeyboard {
+            uiView.keyboardType = desiredKeyboard
+            if uiView.isFirstResponder { uiView.reloadInputViews() }
+        }
         context.coordinator.maxLength = maxLength
         context.coordinator.isAlphanumeric = isAlphanumeric
 

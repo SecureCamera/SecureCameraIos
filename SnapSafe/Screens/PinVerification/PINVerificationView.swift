@@ -16,7 +16,7 @@ struct PINVerificationView: View {
     }
 
     private var shouldFocusField: Bool {
-        scenePhase == .active && !viewModel.isLoading
+        scenePhase == .active && !viewModel.isLoading && viewModel.isPinTypeLoaded
     }
 
     private var unlockButton: some View {

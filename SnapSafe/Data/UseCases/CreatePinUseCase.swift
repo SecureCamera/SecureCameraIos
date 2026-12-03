@@ -41,6 +41,9 @@ final class CreatePinUseCase: @unchecked Sendable {
 
             _ = await authorizationRepository.createKey(pin: pin, hashedPin: hashedPin)
             try await encryptionScheme.deriveAndCacheKey(plainPin: pin, hashedPin: hashedPin)
+            // Record the PIN type now, while the plaintext is available, so the
+            // unlock screen can pick its keyboard without ever reading the PIN.
+            await PinKeyboardPolicy.recordPinType(for: pin, in: settingsDataSource)
             await settingsDataSource.setIntroCompleted(true)
             return true
         } catch {

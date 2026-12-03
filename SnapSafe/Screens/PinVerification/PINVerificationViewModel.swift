@@ -21,6 +21,9 @@ final class PINVerificationViewModel: ObservableObject {
     @Published var backoffSeconds = 0
     @Published var failedAttempts = 0
     @Published var isAlphanumeric: Bool = false
+    /// `false` until the stored PIN type has been read, so the field doesn't
+    /// focus and raise the wrong keyboard first.
+    @Published var isPinTypeLoaded: Bool = false
 
     // MARK: - Timer
     private var backoffTimer: Timer?
@@ -92,9 +95,9 @@ final class PINVerificationViewModel: ObservableObject {
         authorizationRepository.keepAliveSession()
 
         Task {
+            await loadAlphanumericSetting()
             await updateBackoffTime()
             await updateCurrentFailedAttempts()
-            await loadAlphanumericSetting()
         }
     }
 
@@ -235,7 +238,10 @@ final class PINVerificationViewModel: ObservableObject {
         // PIN type is a single global preference shared by the app PIN and the
         // poison pill, so the unlock screen just reads that flag.
         let enabled = await settings.getAlphanumericPinEnabled()
-        await MainActor.run { self.isAlphanumeric = enabled }
+        await MainActor.run {
+            self.isAlphanumeric = enabled
+            self.isPinTypeLoaded = true
+        }
     }
 
     private func startBackoffTimer() {

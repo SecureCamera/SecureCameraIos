@@ -147,7 +147,8 @@ extension Container {
     var createPoisonPillUseCase: Factory<CreatePoisonPillUseCase> {
         self { @MainActor in CreatePoisonPillUseCase(
             pinRepository: self.pinRepository(),
-            encryptionScheme: self.encryptionScheme()
+            encryptionScheme: self.encryptionScheme(),
+            settingsDataSource: self.settingsDataSource()
         ) }
     }
     

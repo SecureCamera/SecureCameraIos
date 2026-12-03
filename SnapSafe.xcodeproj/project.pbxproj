@@ -180,6 +180,8 @@
 		C0FFEE000000000000000112 /* MinimumVisibilityGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000111 /* MinimumVisibilityGate.swift */; };
 		C0FFEE000000000000000122 /* MinimumVisibilityGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000121 /* MinimumVisibilityGateTests.swift */; };
 		C0FFEE000000000000000201 /* PinStrengthCheckUseCaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000200 /* PinStrengthCheckUseCaseTests.swift */; };
+		C0FFEE000000000000000223 /* PinKeyboardPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000222 /* PinKeyboardPolicy.swift */; };
+		C0FFEE000000000000000221 /* PinKeyboardPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000220 /* PinKeyboardPolicyTests.swift */; };
 		C0FFEE000000000000000213 /* VideoPlaybackPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000212 /* VideoPlaybackPreferences.swift */; };
 		C0FFEE000000000000000211 /* VideoPlaybackPreferencesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000210 /* VideoPlaybackPreferencesTests.swift */; };
 		D54FBF5A0C3BABB963AB33CF /* FakeEncryptionScheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2414533D313F8BEF8E1DB17D /* FakeEncryptionScheme.swift */; };
@@ -372,6 +374,8 @@
 		C0FFEE000000000000000111 /* MinimumVisibilityGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MinimumVisibilityGate.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000121 /* MinimumVisibilityGateTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MinimumVisibilityGateTests.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000200 /* PinStrengthCheckUseCaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinStrengthCheckUseCaseTests.swift; sourceTree = "<group>"; };
+		C0FFEE000000000000000222 /* PinKeyboardPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinKeyboardPolicy.swift; sourceTree = "<group>"; };
+		C0FFEE000000000000000220 /* PinKeyboardPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinKeyboardPolicyTests.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000212 /* VideoPlaybackPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPlaybackPreferences.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000210 /* VideoPlaybackPreferencesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPlaybackPreferencesTests.swift; sourceTree = "<group>"; };
 		DBCDFD42CA72A9C8FA98EDCD /* SECVFileFormatTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SECVFileFormatTests.swift; sourceTree = "<group>"; };
@@ -673,6 +677,7 @@
 				663C7E4D2E73DB2200967B9E /* CreatePoisonPillUseCase.swift */,
 				663C7E1F2E6FED9A00967B9E /* InvalidateSessionUseCase.swift */,
 				663C7E202E6FED9A00967B9E /* PinStrengthCheckUseCase.swift */,
+				C0FFEE000000000000000222 /* PinKeyboardPolicy.swift */,
 				663C7E2E2E71121600967B9E /* PrepareForSharingUseCase.swift */,
 				6660FC442E77CE4000C0B617 /* RemoveDecoyPhotoUseCase.swift */,
 				663C7E212E6FED9A00967B9E /* RemovePoisonPillIUseCase.swift */,
@@ -816,6 +821,7 @@
 				66A404D02E67F39F0054FFE7 /* PinCryptoTests.swift */,
 				66A404D62E694A450054FFE7 /* PinRepositoryTest.swift */,
 				C0FFEE000000000000000200 /* PinStrengthCheckUseCaseTests.swift */,
+				C0FFEE000000000000000220 /* PinKeyboardPolicyTests.swift */,
 				C0FFEE000000000000000210 /* VideoPlaybackPreferencesTests.swift */,
 				ADA2FF82666960557F17548E /* SecureImageRepositoryTests.swift */,
 				A8CD70FA01E794FBB7CAB2C9 /* Util */,
@@ -1044,6 +1050,7 @@
 				663C7E252E6FED9A00967B9E /* InvalidateSessionUseCase.swift in Sources */,
 				663C7E262E6FED9A00967B9E /* AddDecoyPhotoUseCase.swift in Sources */,
 				663C7E272E6FED9A00967B9E /* PinStrengthCheckUseCase.swift in Sources */,
+				C0FFEE000000000000000223 /* PinKeyboardPolicy.swift in Sources */,
 				A9F9DD4E2EA0735A003FC66E /* OrientationManager.swift in Sources */,
 				6660FC452E77CE4B00C0B617 /* RemoveDecoyPhotoUseCase.swift in Sources */,
 				A9E6B6992E6E47E700BB6F19 /* PhotoDef.swift in Sources */,
@@ -1162,6 +1169,7 @@
 				A95B2E252F31D19700EE7291 /* SECVFileFormat.swift in Sources */,
 				66A404D72E694A450054FFE7 /* PinRepositoryTest.swift in Sources */,
 				C0FFEE000000000000000201 /* PinStrengthCheckUseCaseTests.swift in Sources */,
+				C0FFEE000000000000000221 /* PinKeyboardPolicyTests.swift in Sources */,
 				C0FFEE000000000000000211 /* VideoPlaybackPreferencesTests.swift in Sources */,
 				D54FBF5A0C3BABB963AB33CF /* FakeEncryptionScheme.swift in Sources */,
 				C0FFEE0000000000000000B2 /* CameraZoomMappingTests.swift in Sources */,
