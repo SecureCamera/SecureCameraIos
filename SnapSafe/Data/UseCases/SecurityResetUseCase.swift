@@ -9,10 +9,6 @@ import Foundation
 import Logging
 
 final class SecurityResetUseCase: @unchecked Sendable {
-    private let authRepo: AuthorizationRepository
-    private let imageRepository: SecureImageRepository
-    private let encryptionScheme: EncryptionScheme
-
     /// Delete any stranded unencrypted .mov files left from interrupted recordings.
     /// Call this on app startup to ensure no plaintext video data persists.
     static func cleanupStrandedTempVideos() {
@@ -37,21 +33,35 @@ final class SecurityResetUseCase: @unchecked Sendable {
         }
     }
     
+    private let steps: SecurityWipeSteps
+
     init(
         authManager: AuthorizationRepository,
         imageRepository: SecureImageRepository,
         encryptionScheme: EncryptionScheme
     ) {
-        self.authRepo = authManager
-        self.imageRepository = imageRepository
-        self.encryptionScheme = encryptionScheme
+        self.steps = SecurityWipeSteps(
+            destroyKeys: { await encryptionScheme.securityFailureReset() },
+            deleteMedia: { await imageRepository.securityFailureReset() },
+            eraseSettings: { await authManager.securityFailureReset() }
+        )
     }
-    
+
+    /// Test seam: supply the wipe stages directly.
+    init(steps: SecurityWipeSteps) {
+        self.steps = steps
+    }
+
+    /// Wipes everything. The order matters because the process can be killed at
+    /// any point: keys go first so that anything left on disk is already
+    /// unrecoverable, and the PIN record and failed-attempt counter go last
+    /// because they are the state a later launch would use to notice an
+    /// unfinished wipe.
     func reset() async {
-        await authRepo.securityFailureReset()
-        await imageRepository.securityFailureReset()
-        await encryptionScheme.securityFailureReset()
+        await steps.destroyKeys()
+        await steps.deleteMedia()
         deleteAllVideos()
+        await steps.eraseSettings()
         Logger.security.info("Security Reset Complete!")
     }
 
