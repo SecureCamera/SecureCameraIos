@@ -87,6 +87,11 @@ final class VerifyPinUseCase: @unchecked Sendable {
             Logger.security.error("Key derivation failed after valid PIN", metadata: [
                 "error": .string(String(describing: error))
             ])
+            // authorizePin() already marked the session authorized. Without a
+            // key that state is false: the app would navigate in and have
+            // nothing to decrypt with. Undo it so the retryable error is the
+            // only visible outcome.
+            await authRepo.revokeAuthorization()
             return .failure(error)
         }
 

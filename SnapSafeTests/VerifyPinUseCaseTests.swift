@@ -69,6 +69,83 @@ final class VerifyPinUseCaseTests: XCTestCase {
         }
     }
 
+    // MARK: - Session state after a correct PIN (docs/tla/FINDINGS.md, finding 2)
+
+    /// Builds a use case whose PIN is correct and whose key derivation either
+    /// succeeds or throws, and returns it with the repository that owns the session flag.
+    private func makeCorrectPinUseCase(
+        pin: String,
+        derivationThrows: Bool
+    ) -> (sut: VerifyPinUseCase, authRepo: AuthorizationRepository) {
+        let hashedPin = HashedPin(hash: "h", salt: "s")
+
+        let pinRepo = MockPinRepository()
+        given(pinRepo).hasPoisonPillPin().willReturn(false)
+        given(pinRepo).getHashedPin().willReturn(hashedPin)
+        given(pinRepo).verifySecurityPin(.value(pin)).willReturn(true)
+
+        let settings = MockSettingsDataSource()
+        given(settings).setFailedPinAttempts(.value(0)).willReturn()
+        given(settings).setLastFailedAttemptTimestamp(.any).willReturn()
+
+        let scheme = MockEncryptionScheme()
+        if derivationThrows {
+            given(scheme)
+                .deriveAndCacheKey(plainPin: .value(pin), hashedPin: .value(hashedPin))
+                .willThrow(TestError.transient)
+        } else {
+            given(scheme)
+                .deriveAndCacheKey(plainPin: .value(pin), hashedPin: .value(hashedPin))
+                .willReturn()
+        }
+
+        let passthrough = PassThroughEncryptionScheme()
+        let authRepo = AuthorizationRepository(
+            settings: settings,
+            encryptionScheme: passthrough,
+            clock: SystemClock()
+        )
+        let imageRepo = SecureImageRepository(
+            thumbnailCache: ThumbnailCache(),
+            encryptionScheme: passthrough
+        )
+        let sut = VerifyPinUseCase(
+            authRepository: authRepo,
+            imageRepository: imageRepo,
+            pinRepository: pinRepo,
+            encryptionScheme: scheme,
+            authorizePinUseCase: AuthorizePinUseCase(authRepository: authRepo, pinRepository: pinRepo)
+        )
+        return (sut, authRepo)
+    }
+
+    private func currentlyAuthorized(_ authRepo: AuthorizationRepository) -> Bool? {
+        var value: Bool?
+        let subscription = authRepo.isAuthorized.sink { value = $0 }
+        subscription.cancel()
+        return value
+    }
+
+    func test_verifyPin_whenKeyDerivationFails_leavesSessionUnauthorized() async throws {
+        // Otherwise the app reacts to "authorized" and navigates in while the
+        // sheet reports a retryable error, with no key to decrypt anything.
+        let (sut, authRepo) = makeCorrectPinUseCase(pin: "1234", derivationThrows: true)
+
+        let result = await sut.verifyPin("1234")
+
+        guard case .failure = result else { return XCTFail("Expected .failure, got \(result)") }
+        XCTAssertEqual(currentlyAuthorized(authRepo), false)
+    }
+
+    func test_verifyPin_whenKeyDerivationSucceeds_authorizesSession() async throws {
+        let (sut, authRepo) = makeCorrectPinUseCase(pin: "1234", derivationThrows: false)
+
+        let result = await sut.verifyPin("1234")
+
+        guard case .success = result else { return XCTFail("Expected .success, got \(result)") }
+        XCTAssertEqual(currentlyAuthorized(authRepo), true)
+    }
+
     func test_verifyPin_onInvalidPin_incrementsCounterExactlyOnce_andReturnsNewCount() async throws {
         // M1: the failed-attempt counter must have a single writer (the
         // repository, via incrementFailedAttempts). The use case returns the
