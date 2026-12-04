@@ -35,7 +35,7 @@ scripts/promote_release.py X.Y.Z
 
 The script, in this order:
 
-1. Checks that tracked files are clean, you are on `main` at `origin/main`, the tag does not exist,
+1. Checks that tracked files are clean, you are on `main` and not behind `origin/main`, the tag does not exist,
    and the version is higher than the latest `v*` tag.
 2. Sets `MARKETING_VERSION` to `X.Y.Z` and raises `CURRENT_PROJECT_VERSION` (the build number) by one,
    for the SnapSafe app target only.

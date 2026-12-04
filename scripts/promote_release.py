@@ -6,7 +6,7 @@
     scripts/promote_release.py 1.5.0 --any-branch
 
 What it does, in order:
-  1. Checks the tree is clean, you are on main at origin/main, the tag does not
+  1. Checks the tree is clean, you are on main and not behind origin/main, the tag does not
      exist, and the version is higher than every existing v* tag.
   2. Sets MARKETING_VERSION to the given version and raises CURRENT_PROJECT_VERSION
      by one, in the app target's Debug and Release configurations only.
@@ -64,8 +64,11 @@ def check_preconditions(version: str, tag: str, any_branch: bool) -> str:
 
     # No --quiet: if a local tag differs from origin's, git says which one.
     git("fetch", "origin", "--tags")
-    if not any_branch and git("rev-parse", "HEAD") != git("rev-parse", "origin/main"):
-        raise ReleaseError("main is not at origin/main (pull or push first)")
+    # Being ahead of origin/main is fine (unpushed commits ship with the release
+    # push). Being behind or diverged is not: the release would miss or rewrite history.
+    if not any_branch and subprocess.run(
+            ["git", "merge-base", "--is-ancestor", "origin/main", "HEAD"]).returncode != 0:
+        raise ReleaseError("main is behind or has diverged from origin/main (pull first)")
 
     if git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", check=False):
         raise ReleaseError(f"tag {tag} already exists")
