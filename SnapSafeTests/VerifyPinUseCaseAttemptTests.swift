@@ -39,7 +39,8 @@ final class VerifyPinUseCaseAttemptTests: XCTestCase {
             imageRepository: imageRepo,
             pinRepository: pinRepo,
             encryptionScheme: scheme,
-            authorizePinUseCase: AuthorizePinUseCase(authRepository: authRepo, pinRepository: pinRepo)
+            authorizePinUseCase: AuthorizePinUseCase(authRepository: authRepo, pinRepository: pinRepo),
+            securityResetUseCase: WipeSpy().useCase
         )
         return (sut, authRepo)
     }

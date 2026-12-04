@@ -36,9 +36,6 @@ final class PINVerificationViewModel: ObservableObject {
     @Injected(\.verifyPinUseCase)
     private var verifyPinUseCase: VerifyPinUseCase
 
-    @Injected(\.securityResetUseCase)
-    private var securityResetUseCase: SecurityResetUseCase
-
     @Injected(\.settingsDataSource)
     private var settings: SettingsDataSource
 
@@ -171,26 +168,21 @@ final class PINVerificationViewModel: ObservableObject {
                 "maxAttempts": .stringConvertible(AuthorizationRepository.MAX_FAILED_ATTEMPTS)
             ])
 
-            // Check if we've reached the maximum failed attempts
-            if failedAttempts >= AuthorizationRepository.MAX_FAILED_ATTEMPTS {
-                Logger.security.critical("Maximum failed PIN attempts reached, triggering security reset", metadata: [
-                    "attemptCount": .stringConvertible(failedAttempts)
-                ])
+            Logger.security.info("Failed PIN verification", metadata: [
+                "attemptCount": .stringConvertible(failedAttempts)
+            ])
 
-                // Trigger security reset
-                Task {
-                    await securityResetUseCase.reset()
-                }
-            } else {
-                Logger.security.info("Failed PIN verification", metadata: [
-                    "attemptCount": .stringConvertible(failedAttempts)
-                ])
-
-                // Refresh backoff state after the failed attempt.
-                Task {
-                    await updateBackoffTime()
-                }
+            // Refresh backoff state after the failed attempt.
+            Task {
+                await updateBackoffTime()
             }
+
+        case .lockedOut:
+            // The use case has already started the wipe. Show the same error as
+            // any other wrong PIN and reflect the spent budget.
+            showError = true
+            failedAttempts = AuthorizationRepository.MAX_FAILED_ATTEMPTS
+            pin = ""
         }
     }
 

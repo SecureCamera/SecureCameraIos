@@ -32,7 +32,6 @@ Settings, as environment variables:
 |---|---|---|
 | `MAXATTEMPTS` | `2` | lockout threshold (the app uses 10; the structure of every result is the same for any value) |
 | `MAXCRASHES` | `1` | how many process kills TLC may inject (`0` disables kills) |
-| `FLOWS` | `{f1}` | concurrent verification flows. The app is full-screen only (`UIRequiresFullScreen`), so one PIN screen exists at a time. `'{f1, f2}'` models two windows |
 | `TLA_JAR` | `~/.local/share/tla2tools/tla2tools.jar` | location of the checker |
 
 ## Reading the output
@@ -52,13 +51,12 @@ Every step name is one `await`-separated step of the Swift code:
 
 | Step | Swift |
 |---|---|
-| `Start` | `VerifyPinUseCase.verifyPin` reads the persisted counter, refuses at the limit, otherwise counts this attempt durably before evaluating anything |
+| `Start` | `VerifyPinUseCase.verifyPin` reads the persisted counter, starts the wipe and refuses at the limit, otherwise counts this attempt durably before evaluating anything |
 | `PillCheck`, `PillDek`, `PillPhotos`, `PillPin` | poison-pill detection and activation: read the stored pill record, delete the real key, delete the real photos, then make the pill PIN the active PIN |
-| `Auth` | `AuthorizePinUseCase`: compare the PIN with the stored record |
+| `Auth` | `AuthorizePinUseCase`: compare the PIN with the stored record; a rejected PIN at the limit starts the wipe |
 | `Authz` | `authorizeSession()` |
 | `Reset` | `resetFailedAttempts()` |
 | `Derive` | `deriveAndCacheKey` (may fail transiently) |
-| `UI` | the view model starts the wipe if the count it got back is at the limit |
 | `WipeStep` | one of the four steps of `SecurityResetUseCase.reset()` |
 | `Lock` | the session is locked (backgrounding or timeout) |
 | `Crash` | the process dies at an arbitrary instant; disk survives, memory and in-flight work do not |
@@ -82,8 +80,8 @@ The final state lists the variables. `consec` and `won` and `lucky` and `wipeTri
 One flow, `MaxAttempts = 2`, one process kill: **every property holds.** The same holds with two
 process kills, with `MaxAttempts = 3`, and with kills disabled.
 
-With `FLOWS='{f1, f2}'` several properties are violated. That configuration needs two concurrent
-verification flows, which the app prevents (see "Limits").
+The model assumes exactly one verification flow at a time, because the app is single-window (see
+"Limits").
 
 `FINDINGS.md` explains the design decisions the properties depend on, and the known limits.
 
@@ -103,7 +101,7 @@ about the Swift code.
 
 - The attacker is not a separate process. TLC picks every input at every step, which covers an
   attacker who can type anything and kill the app at any moment.
-- Two concurrent flows break several properties: a pill flow that started before a wipe finishes can
+- The model assumes one flow. Two concurrent flows (`FLOWS='{f1, f2}'` in `check.sh`) break several properties: a pill flow that started before a wipe finishes can
   write a PIN record after it, and one flow's success can reset the counter under another flow's
   wipe. The app prevents this by being single-window (`UIRequiresFullScreen = YES` and
   `UIApplicationSupportsMultipleScenes = NO`), and `SingleWindowGuardTests` fails if either changes.

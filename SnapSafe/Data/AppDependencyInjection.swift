@@ -82,7 +82,8 @@ extension Container {
             imageRepository: self.secureImageRepository(),
             pinRepository: self.pinRepository(),
             encryptionScheme: self.encryptionScheme(),
-            authorizePinUseCase: self.authorizedPinUseCase()
+            authorizePinUseCase: self.authorizedPinUseCase(),
+            securityResetUseCase: self.securityResetUseCase()
         ) }
     }
     

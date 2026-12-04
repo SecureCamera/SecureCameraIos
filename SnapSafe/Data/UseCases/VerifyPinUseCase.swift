@@ -20,6 +20,9 @@ enum PinVerificationResult: Sendable {
     /// attempt count from the repository (the single writer), so the caller
     /// never re-derives or re-writes it from stale local state (M1).
     case invalidPin(failedAttempts: Int)
+    /// The failed-attempt budget is spent. The wipe has been started (or is
+    /// already running) by the use case; the caller only reflects the state.
+    case lockedOut
     case failure(Error)
 }
 
@@ -29,19 +32,22 @@ final class VerifyPinUseCase: @unchecked Sendable {
     private let pinRepository: PinRepository
     private let encryptionScheme: EncryptionScheme
     private let authorizePinUseCase: AuthorizePinUseCase
+    private let securityResetUseCase: SecurityResetUseCase
     
     init(
         authRepository: AuthorizationRepository,
         imageRepository: SecureImageRepository,
         pinRepository: PinRepository,
         encryptionScheme: EncryptionScheme,
-        authorizePinUseCase: AuthorizePinUseCase
+        authorizePinUseCase: AuthorizePinUseCase,
+        securityResetUseCase: SecurityResetUseCase
     ) {
         self.authRepo = authRepository
         self.imageRepo = imageRepository
         self.pinRepository = pinRepository
         self.encryptionScheme = encryptionScheme
         self.authorizePinUseCase = authorizePinUseCase
+        self.securityResetUseCase = securityResetUseCase
     }
     
     /// Verifies a PIN and handles poison pill activation if detected.
@@ -56,17 +62,18 @@ final class VerifyPinUseCase: @unchecked Sendable {
         // counter (level-triggered), not only from the UI's reaction to the
         // attempt that crossed the limit. Once the limit is reached a wipe is
         // due or running, and a correct guess in that window must neither
-        // unlock nor reset the counter that says the wipe is due. Reporting the
-        // count makes the caller (re)trigger the wipe, which also finishes one
-        // that was interrupted. Nothing is evaluated: not the poison pill, not
-        // the PIN.
+        // unlock nor reset the counter that says the wipe is due. The wipe is
+        // (re)started here, which also finishes one that was interrupted; a wipe
+        // already in flight is joined, not duplicated. Nothing is evaluated: not
+        // the poison pill, not the PIN.
         let persistedAttempts = await authRepo.getFailedAttempts()
         let limit = await AuthorizationRepository.MAX_FAILED_ATTEMPTS
         if persistedAttempts >= limit {
             Logger.security.critical("PIN verification refused: failed-attempt limit already reached", metadata: [
                 "attemptCount": .stringConvertible(persistedAttempts)
             ])
-            return .invalidPin(failedAttempts: persistedAttempts)
+            securityResetUseCase.startReset()
+            return .lockedOut
         }
 
         // Count this attempt before evaluating the PIN, and wait until the count
@@ -109,6 +116,13 @@ final class VerifyPinUseCase: @unchecked Sendable {
             // The attempt was already counted above. Return that authoritative
             // count so the caller never writes it a second time (M1).
             Logger.security.warning("PIN verification failed - invalid PIN provided")
+            if attemptNumber >= limit {
+                Logger.security.critical("Maximum failed PIN attempts reached, starting security reset", metadata: [
+                    "attemptCount": .stringConvertible(attemptNumber)
+                ])
+                securityResetUseCase.startReset()
+                return .lockedOut
+            }
             return .invalidPin(failedAttempts: attemptNumber)
         }
 

@@ -35,7 +35,7 @@ EXTENDS Integers, Sequences, TLC
 
 CONSTANTS
     MaxAttempts,      \* lockout threshold (AuthorizationRepository.MAX_FAILED_ATTEMPTS)
-    Flows,            \* concurrent verification flows, e.g. two iPad scenes
+    Flows,            \* concurrent verification flows, the app guarantees exactly one (single-window)
     MaxCrashes        \* how many process kills the checker may inject
 
 VARIABLES
@@ -68,7 +68,7 @@ NoWipe == -1
 
 Inputs == {"real", "pill", "bad"}
 PCs == {"idle", "pillCheck", "pillDek", "pillPhotos", "pillPin",
-        "auth", "authz", "reset", "derive", "ui"}
+        "auth", "authz", "reset", "derive"}
 
 TypeOK ==
     /\ stored \in {"real", "pill", "none"}
@@ -102,7 +102,7 @@ Goto(f, p) == fs' = [fs EXCEPT ![f].pc = p]
 
 (***************************************************************************)
 (* Unlock flow, one action per `await`-separated step of verifyPin.        *)
-(* Each flow is one PINVerificationViewModel. One flow per scene/window.   *)
+(* Each flow is one PINVerificationViewModel calling verifyPin. One flow per scene/window.   *)
 (***************************************************************************)
 
 \* The user (or attacker) submits an input. The VM's isLoading flag only
@@ -112,16 +112,20 @@ Start(f, i) ==
     /\ stored # "none"
     /\ ~authorized          \* the PIN screen is only shown while locked
     /\ IF failed >= MaxAttempts
-         \* verifyPin reads the persisted counter first and refuses to evaluate
-         \* at the limit; the view model then (re-)triggers the wipe.
-         THEN fs' = [fs EXCEPT ![f].pc = "ui", ![f].inp = i,
-                               ![f].ret = failed, ![f].res = "none"]
+         \* verifyPin reads the persisted counter first and, at the limit,
+         \* evaluates nothing: it starts the wipe itself (or joins one that is
+         \* already running) and returns .lockedOut. No await in between.
+         THEN /\ fs' = [fs EXCEPT ![f].pc = "idle", ![f].inp = i,
+                                  ![f].ret = failed, ![f].res = "none"]
+              /\ wipe' = IF wipe = NoWipe THEN 0 ELSE wipe
+              /\ wipeTriggered' = (wipeTriggered \/ wipe = NoWipe)
          \* Otherwise the attempt is counted and persisted FIRST, then the PIN
          \* is evaluated. A correct PIN consumes the reservation (Reset).
-         ELSE fs' = [fs EXCEPT ![f].pc = "pillCheck", ![f].inp = i,
-                               ![f].ret = failed + 1, ![f].res = "none"]
+         ELSE /\ fs' = [fs EXCEPT ![f].pc = "pillCheck", ![f].inp = i,
+                                  ![f].ret = failed + 1, ![f].res = "none"]
+              /\ UNCHANGED <<wipe, wipeTriggered>>
     /\ failed' = IF failed >= MaxAttempts THEN failed ELSE failed + 1
-    /\ UNCHANGED <<stored, pillCfg, photos, dekOld, hwKeys, mem, wipe, gh>>
+    /\ UNCHANGED <<stored, pillCfg, photos, dekOld, hwKeys, mem, consec, crashes, won, lucky>>
 
 \* hasPoisonPillPin() && verifyPoisonPillPin(pin), then
 \* pinRepository.preparePoisonPillActivation(): reads the stored pill record,
@@ -155,14 +159,20 @@ PillPin(f) ==
     /\ Goto(f, "auth")
     /\ UNCHANGED <<failed, photos, dekOld, hwKeys, mem, wipe, gh>>
 
-\* authorizePin: compare the input with whatever PIN is stored right now.
+\* authorizePin: compare the input with whatever PIN is stored right now. A
+\* rejected PIN whose reserved count is at the limit starts the wipe in the
+\* same step (verifyPin calls SecurityResetUseCase.startReset, which joins a
+\* wipe that is already running) and returns .lockedOut.
 Auth(f) ==
     /\ fs[f].pc = "auth"
     /\ LET ok == stored # "none" /\ fs[f].inp = stored
+           startWipe == ~ok /\ fs[f].ret >= MaxAttempts /\ wipe = NoWipe
        IN /\ fs' = [fs EXCEPT ![f].res = IF ok THEN "ok" ELSE "reject",
-                              ![f].pc = IF ok THEN "authz" ELSE "ui"]
+                              ![f].pc = IF ok THEN "authz" ELSE "idle"]
           /\ consec' = IF ok \/ stored = "none" THEN consec ELSE consec + 1
-    /\ UNCHANGED <<pers, mem, wipe, wipeTriggered, crashes, won, lucky>>
+          /\ wipe' = IF startWipe THEN 0 ELSE wipe
+          /\ wipeTriggered' = (wipeTriggered \/ startWipe)
+    /\ UNCHANGED <<pers, mem, crashes, won, lucky>>
 
 \* authorizePin: authRepository.authorizeSession(). The session is marked
 \* authorized BEFORE the key is derived.
@@ -193,17 +203,6 @@ Derive(f) ==
           /\ Goto(f, "idle")
           /\ authorized' = FALSE
     /\ UNCHANGED <<stored, pillCfg, failed, photos, dekOld, hwKeys, wipe, gh>>
-
-\* PINVerificationViewModel: `if failedAttempts >= MAX { Task { reset() } }`
-\* This is EDGE-triggered off the value this flow got back, not off storage.
-UI(f) ==
-    /\ fs[f].pc = "ui"
-    /\ Goto(f, "idle")
-    \* Judged from the count this flow got back, which may be stale by now.
-    /\ IF fs[f].ret >= MaxAttempts /\ wipe = NoWipe
-         THEN wipe' = 0 /\ wipeTriggered' = TRUE
-         ELSE UNCHANGED <<wipe, wipeTriggered>>
-    /\ UNCHANGED <<pers, mem, consec, crashes, won, lucky>>
 
 (***************************************************************************)
 (* SecurityResetUseCase.reset(): four separate awaited steps.              *)
@@ -252,7 +251,7 @@ Next ==
     \/ \E f \in Flows, i \in Inputs : Start(f, i)
     \/ \E f \in Flows :
          \/ PillCheck(f) \/ PillDek(f) \/ PillPhotos(f) \/ PillPin(f)
-         \/ Auth(f) \/ Authz(f) \/ Reset(f) \/ Derive(f) \/ UI(f)
+         \/ Auth(f) \/ Authz(f) \/ Reset(f) \/ Derive(f)
     \/ WipeStep
     \/ Lock
     \/ Crash

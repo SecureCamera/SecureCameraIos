@@ -85,7 +85,8 @@ final class VerifyPinUseCaseTests: XCTestCase {
             imageRepository: imageRepo,
             pinRepository: pinRepo,
             encryptionScheme: throwingScheme,
-            authorizePinUseCase: authorizePinUseCase
+            authorizePinUseCase: authorizePinUseCase,
+            securityResetUseCase: WipeSpy().useCase
         )
 
         let result = await sut.verifyPin(pin)
@@ -93,7 +94,7 @@ final class VerifyPinUseCaseTests: XCTestCase {
         switch result {
         case .failure(let error):
             XCTAssertEqual(error as? TestError, .transient)
-        case .success, .invalidPin:
+        case .success, .invalidPin, .lockedOut:
             XCTFail("Expected .failure(.transient), got \(result)")
         }
     }
@@ -108,6 +109,7 @@ final class VerifyPinUseCaseTests: XCTestCase {
         let pinRepo: MockPinRepository
         let settings: MockSettingsDataSource
         let scheme: MockEncryptionScheme
+        let wipe: WipeSpy
     }
 
     private func makeCorrectPinUseCase(
@@ -150,14 +152,16 @@ final class VerifyPinUseCaseTests: XCTestCase {
             thumbnailCache: ThumbnailCache(),
             encryptionScheme: passthrough
         )
+        let wipe = WipeSpy()
         let sut = VerifyPinUseCase(
             authRepository: authRepo,
             imageRepository: imageRepo,
             pinRepository: pinRepo,
             encryptionScheme: customScheme ?? scheme,
-            authorizePinUseCase: AuthorizePinUseCase(authRepository: authRepo, pinRepository: pinRepo)
+            authorizePinUseCase: AuthorizePinUseCase(authRepository: authRepo, pinRepository: pinRepo),
+            securityResetUseCase: wipe.useCase
         )
-        return Harness(sut: sut, authRepo: authRepo, pinRepo: pinRepo, settings: settings, scheme: scheme)
+        return Harness(sut: sut, authRepo: authRepo, pinRepo: pinRepo, settings: settings, scheme: scheme, wipe: wipe)
     }
 
     private func currentlyAuthorized(_ authRepo: AuthorizationRepository) -> Bool? {
@@ -228,10 +232,9 @@ final class VerifyPinUseCaseTests: XCTestCase {
 
         let result = await harness.sut.verifyPin("1234")
 
-        guard case .invalidPin(let failedAttempts) = result else {
-            return XCTFail("Expected .invalidPin, got \(result)")
-        }
-        XCTAssertEqual(failedAttempts, limit, "must report the limit so the caller (re)triggers the wipe")
+        guard case .lockedOut = result else { return XCTFail("Expected .lockedOut, got \(result)") }
+        await harness.wipe.waitUntilStarted()
+        XCTAssertEqual(harness.wipe.started, 1, "wipe started \(harness.wipe.started) times, expected exactly once")
         XCTAssertEqual(currentlyAuthorized(harness.authRepo), false)
         verify(harness.pinRepo).verifySecurityPin(.any).called(.never)
         verify(harness.pinRepo).hasPoisonPillPin().called(.never)
@@ -246,10 +249,7 @@ final class VerifyPinUseCaseTests: XCTestCase {
 
         let result = await harness.sut.verifyPin("1234")
 
-        guard case .invalidPin(let failedAttempts) = result else {
-            return XCTFail("Expected .invalidPin, got \(result)")
-        }
-        XCTAssertEqual(failedAttempts, over)
+        guard case .lockedOut = result else { return XCTFail("Expected .lockedOut, got \(result)") }
         verify(harness.pinRepo).verifySecurityPin(.any).called(.never)
     }
 
@@ -264,6 +264,53 @@ final class VerifyPinUseCaseTests: XCTestCase {
 
         guard case .success = result else { return XCTFail("Expected .success, got \(result)") }
         XCTAssertEqual(currentlyAuthorized(harness.authRepo), true)
+        XCTAssertEqual(harness.wipe.started, 0, "a correct PIN below the limit started \(harness.wipe.started) wipes")
+    }
+
+    func test_verifyPin_wrongPinThatSpendsTheBudget_startsTheWipeOnce_andReportsLockedOut() async throws {
+        let limit = AuthorizationRepository.MAX_FAILED_ATTEMPTS
+        // The stored PIN is "1234"; the guess "0000" is wrong and is the last allowed attempt.
+        let harness = makeCorrectPinUseCase(pin: "1234", derivationThrows: false, persistedFailedAttempts: limit - 1)
+        given(harness.pinRepo).verifySecurityPin(.value("0000")).willReturn(false)
+
+        let result = await harness.sut.verifyPin("0000")
+
+        guard case .lockedOut = result else { return XCTFail("Expected .lockedOut, got \(result)") }
+        await harness.wipe.waitUntilStarted()
+        XCTAssertEqual(harness.wipe.started, 1, "wipe started \(harness.wipe.started) times, expected exactly once")
+    }
+
+    func test_verifyPin_wrongPinBelowTheLimit_doesNotStartAWipe() async throws {
+        let harness = makeCorrectPinUseCase(pin: "1234", derivationThrows: false, persistedFailedAttempts: 0)
+        given(harness.pinRepo).verifySecurityPin(.value("0000")).willReturn(false)
+
+        let result = await harness.sut.verifyPin("0000")
+
+        guard case .invalidPin = result else { return XCTFail("Expected .invalidPin, got \(result)") }
+        XCTAssertEqual(harness.wipe.started, 0, "a wrong PIN below the limit started \(harness.wipe.started) wipes")
+    }
+
+    func test_verifyPin_refusedAttemptWhileAWipeIsRunning_doesNotStartASecondWipe() async throws {
+        let limit = AuthorizationRepository.MAX_FAILED_ATTEMPTS
+        let harness = makeCorrectPinUseCase(pin: "1234", derivationThrows: false, persistedFailedAttempts: limit)
+        let held = WipeSpy(held: true)
+        let sut = VerifyPinUseCase(
+            authRepository: harness.authRepo,
+            imageRepository: SecureImageRepository(thumbnailCache: ThumbnailCache(), encryptionScheme: PassThroughEncryptionScheme()),
+            pinRepository: harness.pinRepo,
+            encryptionScheme: harness.scheme,
+            authorizePinUseCase: AuthorizePinUseCase(authRepository: harness.authRepo, pinRepository: harness.pinRepo),
+            securityResetUseCase: held.useCase
+        )
+
+        _ = await sut.verifyPin("1234")
+        await held.waitUntilStarted()
+        _ = await sut.verifyPin("1234")
+        _ = await sut.verifyPin("1234")
+        held.release()
+
+        XCTAssertEqual(held.started, 1, "wipe started \(held.started) times while one was in flight, expected 1")
+        XCTAssertEqual(held.peakConcurrency, 1, "peak concurrent wipes was \(held.peakConcurrency), expected 1")
     }
 
     func test_verifyPin_onInvalidPin_incrementsCounterExactlyOnce_andReturnsNewCount() async throws {
@@ -302,7 +349,8 @@ final class VerifyPinUseCaseTests: XCTestCase {
             imageRepository: imageRepo,
             pinRepository: pinRepo,
             encryptionScheme: passthrough,
-            authorizePinUseCase: authorizePinUseCase
+            authorizePinUseCase: authorizePinUseCase,
+            securityResetUseCase: WipeSpy().useCase
         )
 
         let result = await sut.verifyPin(pin)
@@ -363,7 +411,8 @@ final class VerifyPinUseCaseTests: XCTestCase {
             imageRepository: imageRepo,
             pinRepository: pinRepo,
             encryptionScheme: scheme,
-            authorizePinUseCase: authorizePinUseCase
+            authorizePinUseCase: authorizePinUseCase,
+            securityResetUseCase: WipeSpy().useCase
         )
 
         _ = await sut.verifyPin(pin)
@@ -404,7 +453,8 @@ final class VerifyPinUseCaseTests: XCTestCase {
             imageRepository: imageManager,
             pinRepository: pinRepository,
             encryptionScheme: PassThroughEncryptionScheme(),
-            authorizePinUseCase: authorizePinUseCase
+            authorizePinUseCase: authorizePinUseCase,
+            securityResetUseCase: WipeSpy().useCase
         )
 
         XCTAssertNotNil(verifyPinUseCase)

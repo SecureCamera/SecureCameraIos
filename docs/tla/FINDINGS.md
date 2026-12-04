@@ -26,7 +26,7 @@ Each of these is modelled. Reverting one in the Swift (and in the model) makes a
    after that, so a transient failure later does not burn an attempt. (`LockoutBudget`,
    `NoUnlockAfterBudget`)
 2. **`verifyPin` refuses to evaluate anything once the persisted counter is at the limit**, and
-   reports the count so the view model (re-)starts the wipe. This also finishes a wipe that was
+   starts the wipe itself (`SecurityResetUseCase.startReset`, which joins a wipe already running) and returns `.lockedOut`. A wrong PIN that spends the budget does the same. This also finishes a wipe that was
    interrupted, and stops a correct PIN entered while a wipe is queued from unlocking or resetting
    the counter. (`WipeCompleteness`, `NoUnlockAfterBudget`)
 3. **The wipe destroys key material first and erases the PIN record and counter last**
@@ -49,7 +49,7 @@ Each of these is modelled. Reverting one in the Swift (and in the model) makes a
 
 - **Two concurrent verification flows** violate several properties: a pill flow that started before a
   wipe finishes can write a PIN record after it, and one flow's success can reset the counter under
-  another flow's wipe. Run `FLOWS='{f1, f2}' docs/tla/check.sh` to see them. Allowing multiple
+  another flow's wipe. The model assumes one flow; to see them, set `FLOWS='{f1, f2}'` in `check.sh`. Allowing multiple
   windows, or calling `verifyPin` from a second code path, requires fixing these first.
 - **Backoff is not covered.** Time is not modelled. Backoff is enforced only in
   `PINVerificationViewModel` (the unlock button is disabled while it runs), not inside `verifyPin`.
