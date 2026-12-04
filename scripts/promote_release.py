@@ -62,7 +62,8 @@ def check_preconditions(version: str, tag: str, any_branch: bool) -> str:
     if not any_branch and branch != "main":
         raise ReleaseError(f"on '{branch}', not main (use --any-branch to override)")
 
-    git("fetch", "--quiet", "origin", "--tags")
+    # No --quiet: if a local tag differs from origin's, git says which one.
+    git("fetch", "origin", "--tags")
     if not any_branch and git("rev-parse", "HEAD") != git("rev-parse", "origin/main"):
         raise ReleaseError("main is not at origin/main (pull or push first)")
 
