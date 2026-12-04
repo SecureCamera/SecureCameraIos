@@ -51,13 +51,12 @@ Every step name is one `await`-separated step of the Swift code:
 
 | Step | Swift |
 |---|---|
-| `Start` | `VerifyPinUseCase.verifyPin` reads the persisted counter, refuses at the limit, otherwise counts this attempt durably before evaluating anything |
+| `Start` | `VerifyPinUseCase.verifyPin` reads the persisted counter, starts the wipe and refuses at the limit, otherwise counts this attempt durably before evaluating anything |
 | `PillCheck`, `PillDek`, `PillPhotos`, `PillPin` | poison-pill detection and activation: read the stored pill record, delete the real key, delete the real photos, then make the pill PIN the active PIN |
-| `Auth` | `AuthorizePinUseCase`: compare the PIN with the stored record |
+| `Auth` | `AuthorizePinUseCase`: compare the PIN with the stored record; a rejected PIN at the limit starts the wipe |
 | `Authz` | `authorizeSession()` |
 | `Reset` | `resetFailedAttempts()` |
 | `Derive` | `deriveAndCacheKey` (may fail transiently) |
-| `UI` | the view model starts the wipe if the count it got back is at the limit |
 | `WipeStep` | one of the four steps of `SecurityResetUseCase.reset()` |
 | `Lock` | the session is locked (backgrounding or timeout) |
 | `Crash` | the process dies at an arbitrary instant; disk survives, memory and in-flight work do not |

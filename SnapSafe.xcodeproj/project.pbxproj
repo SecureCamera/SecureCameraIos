@@ -183,6 +183,7 @@
 		C0FFEE00000000000000022D /* ImportProblem.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE00000000000000022C /* ImportProblem.swift */; };
 		C0FFEE000000000000000227 /* SecurityWipeSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000226 /* SecurityWipeSteps.swift */; };
 		C0FFEE000000000000000225 /* SecurityResetOrderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000224 /* SecurityResetOrderTests.swift */; };
+		C0FFEE0000000000000002A1 /* WipeSpy.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE0000000000000002A0 /* WipeSpy.swift */; };
 		C0FFEE000000000000000211 /* VideoPlaybackPreferencesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000210 /* VideoPlaybackPreferencesTests.swift */; };
 		C0FFEE000000000000000213 /* VideoPlaybackPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000212 /* VideoPlaybackPreferences.swift */; };
 		C0FFEE000000000000000215 /* ImportMediaFilesUseCaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000214 /* ImportMediaFilesUseCaseTests.swift */; };
@@ -388,6 +389,7 @@
 		C0FFEE00000000000000022C /* ImportProblem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportProblem.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000226 /* SecurityWipeSteps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecurityWipeSteps.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000224 /* SecurityResetOrderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecurityResetOrderTests.swift; sourceTree = "<group>"; };
+		C0FFEE0000000000000002A0 /* WipeSpy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WipeSpy.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000210 /* VideoPlaybackPreferencesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPlaybackPreferencesTests.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000212 /* VideoPlaybackPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPlaybackPreferences.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000214 /* ImportMediaFilesUseCaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportMediaFilesUseCaseTests.swift; sourceTree = "<group>"; };
@@ -850,6 +852,7 @@
 				66A404D62E694A450054FFE7 /* PinRepositoryTest.swift */,
 				C0FFEE000000000000000200 /* PinStrengthCheckUseCaseTests.swift */,
 				C0FFEE000000000000000224 /* SecurityResetOrderTests.swift */,
+				C0FFEE0000000000000002A0 /* WipeSpy.swift */,
 				C0FFEE000000000000000210 /* VideoPlaybackPreferencesTests.swift */,
 				C0FFEE000000000000000214 /* ImportMediaFilesUseCaseTests.swift */,
 				C0FFEE000000000000000220 /* PinKeyboardPolicyTests.swift */,
@@ -1209,6 +1212,7 @@
 				66A404D72E694A450054FFE7 /* PinRepositoryTest.swift in Sources */,
 				C0FFEE000000000000000201 /* PinStrengthCheckUseCaseTests.swift in Sources */,
 				C0FFEE000000000000000225 /* SecurityResetOrderTests.swift in Sources */,
+				C0FFEE0000000000000002A1 /* WipeSpy.swift in Sources */,
 				C0FFEE000000000000000211 /* VideoPlaybackPreferencesTests.swift in Sources */,
 				C0FFEE000000000000000215 /* ImportMediaFilesUseCaseTests.swift in Sources */,
 				C0FFEE000000000000000221 /* PinKeyboardPolicyTests.swift in Sources */,

@@ -56,4 +56,25 @@ final class SecurityResetOrderTests: XCTestCase {
         let events = await recorder.events
         XCTAssertEqual(events, ["keys", "media", "settings"])
     }
+
+    func testConcurrentResetsRunTheStagesOnce() async {
+        let spy = WipeSpy(held: true)
+        let useCase = spy.useCase
+        let first = useCase.startReset()
+        await spy.waitUntilStarted()
+        let second = useCase.startReset()
+        spy.release()
+        await first.value
+        await second.value
+        XCTAssertEqual(spy.started, 1, "stages ran \(spy.started) times for two overlapping resets, expected 1")
+        XCTAssertEqual(spy.peakConcurrency, 1, "peak concurrent wipes was \(spy.peakConcurrency), expected 1")
+    }
+
+    func testResetCanRunAgainAfterTheFirstFinished() async {
+        let spy = WipeSpy()
+        let useCase = spy.useCase
+        await useCase.reset()
+        await useCase.reset()
+        XCTAssertEqual(spy.started, 2, "two sequential resets ran the stages \(spy.started) times, expected 2")
+    }
 }

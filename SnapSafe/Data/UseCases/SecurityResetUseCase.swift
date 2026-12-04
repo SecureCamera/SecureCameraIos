@@ -34,6 +34,8 @@ final class SecurityResetUseCase: @unchecked Sendable {
     }
     
     private let steps: SecurityWipeSteps
+    private let lock = NSLock()
+    private var inFlight: Task<Void, Never>?
 
     init(
         authManager: AuthorizationRepository,
@@ -58,9 +60,33 @@ final class SecurityResetUseCase: @unchecked Sendable {
     /// because they are the state a later launch would use to notice an
     /// unfinished wipe.
     func reset() async {
-        await steps.destroyKeys()
-        await steps.deleteMedia()
-        await steps.eraseSettings()
-        Logger.security.info("Security Reset Complete!")
+        await startReset().value
+    }
+
+    /// Starts the wipe without waiting for it, and returns the running task.
+    /// Only one wipe runs at a time: while one is in flight, further calls join
+    /// it instead of starting a second. A refused PIN attempt at the limit, a
+    /// second wipe request and the settings button can therefore all ask for a
+    /// wipe without the stages ever running concurrently.
+    @discardableResult
+    func startReset() -> Task<Void, Never> {
+        lock.lock()
+        defer { lock.unlock() }
+        if let inFlight { return inFlight }
+        let task = Task { [steps] in
+            await steps.destroyKeys()
+            await steps.deleteMedia()
+            await steps.eraseSettings()
+            Logger.security.info("Security Reset Complete!")
+            self.finishReset()
+        }
+        inFlight = task
+        return task
+    }
+
+    private func finishReset() {
+        lock.lock()
+        inFlight = nil
+        lock.unlock()
     }
 }
