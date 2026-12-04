@@ -11,5 +11,15 @@
 	     the export compliance questions per build; answer them truthfully
 	     (uses encryption: yes, standard algorithms). If App Store Connect later
 	     issues a code, add both keys back together. -->
+
+	<!-- Single window only. The PIN lockout, wipe and poison-pill logic assume one
+	     verification flow at a time (docs/tla/FINDINGS.md). Xcode's generated scene
+	     manifest otherwise declares UIApplicationSupportsMultipleScenes = true, which
+	     is merged with this entry; SingleWindowGuardTests checks the built result. -->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
 </dict>
 </plist>
