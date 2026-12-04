@@ -164,6 +164,22 @@ struct PhotoStorageDataSource {
 
     // MARK: - File paths
 
+    /// Version marker kept inside the thumbnails directory, so removing that
+    /// directory (a wipe, or the system clearing caches) removes the marker too.
+    private func getThumbnailFormatVersionFile() -> URL {
+        getThumbnailsDirectory().appendingPathComponent(".format-version")
+    }
+
+    /// The format version the thumbnails on disk were written under, if recorded.
+    func getThumbnailFormatVersion() -> Int? {
+        guard let text = try? String(contentsOf: getThumbnailFormatVersionFile(), encoding: .utf8) else { return nil }
+        return Int(text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    func setThumbnailFormatVersion(_ version: Int) {
+        try? String(version).write(to: getThumbnailFormatVersionFile(), atomically: true, encoding: .utf8)
+    }
+
     func getThumbnailFile(_ photoDef: PhotoDef) -> URL {
         return getThumbnailsDirectory().appendingPathComponent(photoDef.photoName)
     }
