@@ -156,25 +156,30 @@ final class FileBasedSettingsDataSource: SettingsDataSource, @unchecked Sendable
     
     private func saveSettingsToFile() {
         queue.async(flags: .barrier) { [weak self] in
-            guard let self = self else { return }
-            
-            do {
-                let data = try self.jsonEncoder.encode(self._settingsData)
-                // Complete file protection: the settings file holds the
-                // reversible poison-pill PIN ciphertext and the PIN hashes, so it
-                // must be unreadable while the device is locked, not merely
-                // excluded from backup (H2, Option D).
-                try data.write(to: self.fileURL, options: [.atomic, .completeFileProtection])
-                Logger.storage.debug("Settings saved to file", metadata: [
-                    "fileURL": .string(self.fileURL.path),
-                    "fileSize": .stringConvertible(data.count)
-                ])
-            } catch {
-                Logger.storage.error("Failed to save settings to file", metadata: [
-                    "error": .string(error.localizedDescription),
-                    "fileURL": .string(self.fileURL.path)
-                ])
-            }
+            self?.writeSettingsFileNow()
+        }
+    }
+
+    /// Writes the settings file on the calling thread. Must only be called from
+    /// inside a barrier block on `queue`, which is what makes the read of
+    /// `_settingsData` and the write one atomic step.
+    private func writeSettingsFileNow() {
+        do {
+            let data = try jsonEncoder.encode(_settingsData)
+            // Complete file protection: the settings file holds the
+            // reversible poison-pill PIN ciphertext and the PIN hashes, so it
+            // must be unreadable while the device is locked, not merely
+            // excluded from backup (H2, Option D).
+            try data.write(to: fileURL, options: [.atomic, .completeFileProtection])
+            Logger.storage.debug("Settings saved to file", metadata: [
+                "fileURL": .string(fileURL.path),
+                "fileSize": .stringConvertible(data.count)
+            ])
+        } catch {
+            Logger.storage.error("Failed to save settings to file", metadata: [
+                "error": .string(error.localizedDescription),
+                "fileURL": .string(fileURL.path)
+            ])
         }
     }
     
@@ -254,7 +259,10 @@ final class FileBasedSettingsDataSource: SettingsDataSource, @unchecked Sendable
                 }
                 let newCount = self._settingsData.failedPinAttempts + 1
                 self._settingsData.failedPinAttempts = newCount
-                self.saveSettingsToFile()
+                // Durable before returning: this count is the lockout budget and
+                // is recorded before the PIN is evaluated. A queued write could
+                // be lost to a process kill, which would give a free guess.
+                self.writeSettingsFileNow()
                 continuation.resume(returning: newCount)
             }
         }

@@ -188,6 +188,8 @@
 		C0FFEE000000000000000217 /* FileImportResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000216 /* FileImportResult.swift */; };
 		C0FFEE000000000000000219 /* MediaFileImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000218 /* MediaFileImporter.swift */; };
 		C0FFEE000000000000000229 /* SingleWindowGuardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000228 /* SingleWindowGuardTests.swift */; };
+		C0FFEE00000000000000022B /* FailedAttemptDurabilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE00000000000000022A /* FailedAttemptDurabilityTests.swift */; };
+		C0FFEE00000000000000022F /* VerifyPinUseCaseAttemptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE00000000000000022E /* VerifyPinUseCaseAttemptTests.swift */; };
 		C0FFEE000000000000000221 /* PinKeyboardPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000220 /* PinKeyboardPolicyTests.swift */; };
 		C0FFEE000000000000000223 /* PinKeyboardPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000222 /* PinKeyboardPolicy.swift */; };
 		C0FFEE000000000000000401 /* LocationRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000400 /* LocationRepositoryTests.swift */; };
@@ -390,6 +392,8 @@
 		C0FFEE000000000000000216 /* FileImportResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileImportResult.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000218 /* MediaFileImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaFileImporter.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000228 /* SingleWindowGuardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SingleWindowGuardTests.swift; sourceTree = "<group>"; };
+		C0FFEE00000000000000022A /* FailedAttemptDurabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FailedAttemptDurabilityTests.swift; sourceTree = "<group>"; };
+		C0FFEE00000000000000022E /* VerifyPinUseCaseAttemptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerifyPinUseCaseAttemptTests.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000220 /* PinKeyboardPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinKeyboardPolicyTests.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000222 /* PinKeyboardPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinKeyboardPolicy.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000400 /* LocationRepositoryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LocationRepositoryTests.swift; sourceTree = "<group>"; };
@@ -847,6 +851,8 @@
 				C0FFEE000000000000000214 /* MediaFileImporterTests.swift */,
 				C0FFEE000000000000000220 /* PinKeyboardPolicyTests.swift */,
 				C0FFEE000000000000000228 /* SingleWindowGuardTests.swift */,
+				C0FFEE00000000000000022A /* FailedAttemptDurabilityTests.swift */,
+				C0FFEE00000000000000022E /* VerifyPinUseCaseAttemptTests.swift */,
 				ADA2FF82666960557F17548E /* SecureImageRepositoryTests.swift */,
 				A8CD70FA01E794FBB7CAB2C9 /* Util */,
 				61044BA7A88D7C3A437AA377 /* Util */,
@@ -1203,6 +1209,8 @@
 				C0FFEE000000000000000215 /* MediaFileImporterTests.swift in Sources */,
 				C0FFEE000000000000000221 /* PinKeyboardPolicyTests.swift in Sources */,
 				C0FFEE000000000000000229 /* SingleWindowGuardTests.swift in Sources */,
+				C0FFEE00000000000000022B /* FailedAttemptDurabilityTests.swift in Sources */,
+				C0FFEE00000000000000022F /* VerifyPinUseCaseAttemptTests.swift in Sources */,
 				D54FBF5A0C3BABB963AB33CF /* FakeEncryptionScheme.swift in Sources */,
 				C0FFEE0000000000000000B2 /* CameraZoomMappingTests.swift in Sources */,
 				C0FFEE000000000000000401 /* LocationRepositoryTests.swift in Sources */,

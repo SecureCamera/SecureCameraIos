@@ -69,6 +69,14 @@ final class VerifyPinUseCase: @unchecked Sendable {
             return .invalidPin(failedAttempts: persistedAttempts)
         }
 
+        // Count this attempt before evaluating the PIN, and wait until the count
+        // is on disk. Evaluating first and counting afterwards lets a process
+        // kill in between give a free guess (the guess is judged but never
+        // counted). A correct PIN consumes the reservation: authorizePin resets
+        // the counter, and key derivation happens after that, so a transient
+        // failure later does not leave an attempt burned.
+        let attemptNumber = await authRepo.incrementFailedAttempts()
+
         // Check for poison pill PIN first. Short-circuit on hasPoisonPillPin
         // so we don't run a second Argon2 verification each attempt and don't
         // leak a timing oracle revealing whether a poison pill is configured.
@@ -90,12 +98,10 @@ final class VerifyPinUseCase: @unchecked Sendable {
         // Attempt regular PIN authorization
         let hashedPin = await authorizePinUseCase.authorizePin(pin)
         guard let hashedPin else {
-            // Single writer: the repository owns the counter and the backoff
-            // timestamp/baseline. Return the authoritative new count so the
-            // caller displays it without writing it a second time (M1).
-            let failedAttempts = await authRepo.incrementFailedAttempts()
+            // The attempt was already counted above. Return that authoritative
+            // count so the caller never writes it a second time (M1).
             Logger.security.warning("PIN verification failed - invalid PIN provided")
-            return .invalidPin(failedAttempts: failedAttempts)
+            return .invalidPin(failedAttempts: attemptNumber)
         }
 
         do {
