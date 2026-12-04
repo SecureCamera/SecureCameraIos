@@ -58,7 +58,6 @@ final class AuthorizePinUseCaseTests: XCTestCase {
         let hashed = HashedPin(hash: "hashed_pin", salt: "salt")
         given(pinRepo).getHashedPin().willReturn(hashed)
         given(pinRepo).verifySecurityPin(.any).willReturn(true)
-        given(pinRepo).activatePoisonPill().willReturn()
         given(pinRepo).verifyPoisonPillPin(.any).willReturn(true)
         given(pinRepo).hasPoisonPillPin().willReturn(true)
         given(encryption).deriveAndCacheKey(plainPin: .any, hashedPin: .any).willReturn()

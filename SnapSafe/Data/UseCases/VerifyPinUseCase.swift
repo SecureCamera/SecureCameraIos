@@ -84,15 +84,23 @@ final class VerifyPinUseCase: @unchecked Sendable {
            await pinRepository.verifyPoisonPillPin(pin) {
             Logger.security.warning("Poison pill PIN detected - activating poison pill mode")
 
-            // Get the old hashed PIN before activating poison pill
+            // Order matters. Everything that can fail is done first, while no
+            // real data has been touched. Only then is real data destroyed, and
+            // the last step (making the pill PIN the active PIN) is a plain
+            // settings write that cannot fail. If the order were destroy-then-swap,
+            // a failing swap would leave the real data gone and the app saying
+            // "Invalid PIN", which reveals that the pill fired.
             let oldHashedPin = await pinRepository.getHashedPin()
 
-            // Activate poison pill across all components
-            encryptionScheme.activatePoisonPill(oldPin: oldHashedPin)
-            await imageRepo.activatePoisonPill()
-            await pinRepository.activatePoisonPill()
+            if let activation = await pinRepository.preparePoisonPillActivation() {
+                encryptionScheme.activatePoisonPill(oldPin: oldHashedPin)
+                await imageRepo.activatePoisonPill()
+                await pinRepository.commitPoisonPillActivation(activation)
+            } else {
+                Logger.security.error("Poison pill could not be prepared: nothing was deleted")
+            }
 
-            Logger.security.info("Poison pill mode activated successfully")
+            Logger.security.info("Poison pill handling finished")
         }
 
         // Attempt regular PIN authorization

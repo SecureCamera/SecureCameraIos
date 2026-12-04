@@ -11,8 +11,8 @@ private enum TestError: Error, Equatable {
     case transient
 }
 
-/// How `verifyPin` counts attempts: before the PIN is evaluated, once, and
-/// consumed by a correct PIN. See docs/tla/FINDINGS.md.
+/// How `verifyPin` counts attempts (before evaluating the PIN) and how it
+/// activates the poison pill (read, delete, then swap). See docs/tla/FINDINGS.md.
 @MainActor
 final class VerifyPinUseCaseAttemptTests: XCTestCase {
 
@@ -130,5 +130,67 @@ final class VerifyPinUseCaseAttemptTests: XCTestCase {
         guard case .failure = result else { return XCTFail("Expected .failure, got \(result)") }
         let count = await settings.getFailedPinAttempts()
         XCTAssertEqual(count, 0, "a transient failure after a correct PIN left the counter at \(count), expected 0")
+    }
+
+    // MARK: - Poison pill activation (docs/tla/FINDINGS.md, design decision 5)
+
+    private func makePillHarness(
+        activation: PoisonPillActivation?,
+        log: EventLog,
+        scheme: MockEncryptionScheme
+    ) -> (VerifyPinUseCase, MockPinRepository) {
+        let pin = "9999"
+        let realHashed = HashedPin(hash: "real", salt: "s")
+        let pinRepo = MockPinRepository()
+        given(pinRepo).hasPoisonPillPin().willReturn(true)
+        given(pinRepo).verifyPoisonPillPin(.value(pin)).willReturn(true)
+        given(pinRepo).getHashedPin().willReturn(realHashed)
+        given(pinRepo).preparePoisonPillActivation().willProduce {
+            log.add("prepare")
+            return activation
+        }
+        given(pinRepo).commitPoisonPillActivation(.any).willProduce { _ in log.add("commit") }
+        // After a successful swap the pill PIN is the stored PIN; if the swap did
+        // not happen the stored PIN is the real one and the pill PIN is wrong.
+        given(pinRepo).verifySecurityPin(.value(pin)).willReturn(activation != nil)
+
+        given(scheme).activatePoisonPill(oldPin: .any).willProduce { _ in log.add("destroyKey") }
+        given(scheme).deriveAndCacheKey(plainPin: .any, hashedPin: .any).willReturn()
+
+        let settings = MockSettingsDataSource()
+        given(settings).getFailedPinAttempts().willReturn(0)
+        given(settings).setFailedPinAttempts(.any).willReturn()
+        given(settings).setLastFailedAttemptTimestamp(.any).willReturn()
+        given(settings).incrementFailedPinAttempts().willReturn(1)
+
+        let (sut, _) = makeUseCase(settings: settings, pinRepo: pinRepo, scheme: scheme)
+        return (sut, pinRepo)
+    }
+
+    func test_verifyPin_withPoisonPill_preparesBeforeDeletingAndCommitsAfter_andUnlocks() async throws {
+        let log = EventLog()
+        let (sut, _) = makePillHarness(
+            activation: PoisonPillActivation(cipheredPin: "c"), log: log, scheme: MockEncryptionScheme()
+        )
+
+        let result = await sut.verifyPin("9999")
+
+        XCTAssertEqual(log.events, ["prepare", "destroyKey", "commit"], "order was \(log.events)")
+        guard case .success = result else { return XCTFail("Expected .success, got \(result)") }
+    }
+
+    func test_verifyPin_withPoisonPill_whenPreparationFails_deletesNothing() async throws {
+        // The visible result is "invalid PIN", but no real data was touched, so the
+        // pill firing cannot be told apart from a wrong guess and nothing is lost.
+        let log = EventLog()
+        let scheme = MockEncryptionScheme()
+        let (sut, pinRepo) = makePillHarness(activation: nil, log: log, scheme: scheme)
+
+        let result = await sut.verifyPin("9999")
+
+        XCTAssertEqual(log.events, ["prepare"], "only the preparation may run, saw \(log.events)")
+        verify(scheme).activatePoisonPill(oldPin: .any).called(.never)
+        verify(pinRepo).commitPoisonPillActivation(.any).called(.never)
+        guard case .invalidPin = result else { return XCTFail("Expected .invalidPin, got \(result)") }
     }
 }

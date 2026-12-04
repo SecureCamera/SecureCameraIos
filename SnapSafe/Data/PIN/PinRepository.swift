@@ -26,8 +26,19 @@ protocol PinRepository: Sendable {
     func setPoisonPillPin(_ pin: String) async
     func getPlainPoisonPillPin() async -> String?
     func getHashedPoisonPillPin() async -> HashedPin?
-    func activatePoisonPill() async
+    /// Reads what the activation will write, without writing or deleting anything.
+    /// Returns `nil` if no pill record is stored. Call this BEFORE deleting any
+    /// real data, so a failure here leaves everything intact.
+    func preparePoisonPillActivation() async -> PoisonPillActivation?
+    /// Makes the prepared pill PIN the active PIN and removes the pill record.
+    /// A plain settings write of the prepared record.
+    func commitPoisonPillActivation(_ activation: PoisonPillActivation) async
     func removePoisonPillPin() async
+}
+
+/// The pill PIN record, encrypted and ready to be written as the active PIN.
+struct PoisonPillActivation: Sendable, Equatable {
+    let cipheredPin: String
 }
 
 let minPinLength = 4

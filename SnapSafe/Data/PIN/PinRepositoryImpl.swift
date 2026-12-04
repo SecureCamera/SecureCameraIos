@@ -165,27 +165,21 @@ class PinRepositoryImpl: PinRepository, @unchecked Sendable {
         }
     }
 
-    func activatePoisonPill() async {
-        guard let poisonPillPin = await getHashedPoisonPillPin() else {
-            Logger.security.warning("Failed to activate poison pill: no hashed poison pill pin available")
-            return
+    func preparePoisonPillActivation() async -> PoisonPillActivation? {
+        // The stored pill record is already in the format of the active PIN
+        // record (base64 of the alias-encrypted JSON hash), so activation copies
+        // it as it is. No decrypt/encrypt step means nothing can fail between the
+        // pill PIN having verified and the real data being deleted.
+        guard let ciphered = await dataSource.getHashedPoisonPillPin() else {
+            Logger.security.warning("Cannot prepare poison pill activation: no poison pill record stored")
+            return nil
         }
+        return PoisonPillActivation(cipheredPin: ciphered)
+    }
 
-        do {
-            let poisonPillPinData = try jsonEncoder().encode(poisonPillPin)
-            let ciphered = try await encryptionScheme.encryptWithKeyAlias(
-                plain: poisonPillPinData,
-                keyAlias: Self.PIN_KEY_ALIAS,
-            )
-            let cipheredBase64 = ciphered.base64EncodedString()
-
-            await dataSource.activatePoisonPill(ciphered: cipheredBase64)
-            await removePoisonPillPin()
-        } catch {
-            Logger.security.error("Failed to activate poison pill", metadata: [
-                "error": .string(String(describing: error))
-            ])
-        }
+    func commitPoisonPillActivation(_ activation: PoisonPillActivation) async {
+        await dataSource.activatePoisonPill(ciphered: activation.cipheredPin)
+        await removePoisonPillPin()
     }
 
     func removePoisonPillPin() async {

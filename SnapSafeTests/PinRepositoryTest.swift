@@ -267,41 +267,41 @@ final class PinRepositoryTests: XCTestCase {
         await XCTAssertTrueAsync(await repo.verifyPoisonPillPin(input))
     }
 
-    func test_activatePoisonPill_moves_ppp_and_removes_ppp() async throws {
-        let ppp = HashedPin(hash: "ph1", salt: "ps1")
-        let pppData = try jsonEncoder().encode(ppp)
-        let encryptedPppData = Data("encrypted-ppp".utf8)
-        let encryptedPppBase64 = encryptedPppData.base64EncodedString()
-        let newEncryptedData = Data("new-encrypted".utf8)
-        let newEncryptedBase64 = newEncryptedData.base64EncodedString()
+    func test_preparePoisonPillActivation_reusesTheStoredPillRecord_withoutCryptoOrWrites() async throws {
+        // The pill record and the active PIN record have the same format, so the
+        // activation copies the stored ciphertext. There is nothing to decrypt or
+        // encrypt, so nothing can fail between "the pill PIN verified" and "the
+        // real data is deleted".
+        given(settings).getHashedPoisonPillPin().willReturn("stored-pill-record-base64")
 
-        given(settings).getHashedPoisonPillPin().willReturn(encryptedPppBase64)
-        
-        given(encryptionScheme).decryptWithKeyAlias(
-            encrypted: .value(encryptedPppData), keyAlias: .value("pin_key")
-        ).willReturn(pppData)
-        given(encryptionScheme).encryptWithKeyAlias(
-            plain: .value(pppData), keyAlias: .value("pin_key")
-        ).willReturn(newEncryptedData)
-        
-        given(settings).activatePoisonPill(ciphered: .value(newEncryptedBase64))
-            .willReturn()
-        given(settings).removePoisonPillPin()
-            .willReturn()
+        let activation = await repo.preparePoisonPillActivation()
 
-        await repo.activatePoisonPill()
-
-        verify(settings).activatePoisonPill(ciphered: .value(newEncryptedBase64)).called(.once)
-        verify(settings).removePoisonPillPin().called(.once)
-    }
-
-    func test_activatePoisonPill_does_nothing_when_no_ppp() async throws {
-        given(settings).getHashedPoisonPillPin().willReturn(nil as String?)
-
-        await repo.activatePoisonPill()
-
+        XCTAssertEqual(
+            activation?.cipheredPin, "stored-pill-record-base64",
+            "prepared record was \(String(describing: activation))"
+        )
+        verify(encryptionScheme).encryptWithKeyAlias(plain: .any, keyAlias: .any).called(.never)
+        verify(encryptionScheme).decryptWithKeyAlias(encrypted: .any, keyAlias: .any).called(.never)
         verify(settings).activatePoisonPill(ciphered: .any).called(.never)
         verify(settings).removePoisonPillPin().called(.never)
+    }
+
+    func test_preparePoisonPillActivation_returnsNil_whenNoPoisonPillIsConfigured() async throws {
+        given(settings).getHashedPoisonPillPin().willReturn(nil as String?)
+
+        let activation = await repo.preparePoisonPillActivation()
+
+        XCTAssertNil(activation, "expected no activation, got \(String(describing: activation))")
+    }
+
+    func test_commitPoisonPillActivation_makesThePillTheActivePin_andRemovesThePillRecord() async throws {
+        given(settings).activatePoisonPill(ciphered: .any).willReturn()
+        given(settings).removePoisonPillPin().willReturn()
+
+        await repo.commitPoisonPillActivation(PoisonPillActivation(cipheredPin: "new-encrypted-base64"))
+
+        verify(settings).activatePoisonPill(ciphered: .value("new-encrypted-base64")).called(.once)
+        verify(settings).removePoisonPillPin().called(.once)
     }
 
     func test_removePoisonPillPin_delegates_to_data_source() async throws {
