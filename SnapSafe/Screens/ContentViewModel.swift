@@ -25,6 +25,16 @@ final class ContentViewModel: ObservableObject {
     private var authorizationRepository: AuthorizationRepository
     
     private var cancellables = Set<AnyCancellable>()
+
+    /// Seeds the gallery with sample photos once unlocked, so screenshot runs have
+    /// content. Debug builds only; the launch argument is passed by the screenshot tests.
+    private func seedSampleDataIfRequested() {
+        #if DEBUG
+        guard CommandLine.arguments.contains("-SeedSampleData") else { return }
+        let repository = Container.shared.secureImageRepository()
+        Task { await UITestDataLoader.loadSampleImages(repository: repository) }
+        #endif
+    }
     
     // MARK: - Initialization
     
@@ -68,6 +78,7 @@ final class ContentViewModel: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] authorized in
                 self?.isAuthenticated = authorized
+                if authorized { self?.seedSampleDataIfRequested() }
             }
             .store(in: &cancellables)
     }

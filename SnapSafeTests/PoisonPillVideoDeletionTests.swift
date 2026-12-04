@@ -153,4 +153,19 @@ final class PoisonPillVideoDeletionTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: regularVideo.path),
                        "Non-decoy video should be destroyed")
     }
+
+    /// The security wipe must remove every video, decoy or not. This is the
+    /// repository's job (it owns the videos directory), not the wipe use case's.
+    func testSecurityFailureResetDeletesAllVideos() async throws {
+        try FileManager.default.createDirectory(at: videosDirectory, withIntermediateDirectories: true)
+        let first = videosDirectory.appendingPathComponent("video_a.secv")
+        let second = videosDirectory.appendingPathComponent("video_b.secv")
+        try Data("a".utf8).write(to: first)
+        try Data("b".utf8).write(to: second)
+
+        await repository.securityFailureReset()
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: first.path), "video_a.secv survived the wipe")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: second.path), "video_b.secv survived the wipe")
+    }
 }

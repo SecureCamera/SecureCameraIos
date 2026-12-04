@@ -56,8 +56,8 @@ final class MixedMediaGalleryViewModel: ObservableObject {
     @Published var pickerItems: [PhotosPickerItem] = []
     @Published var isImporting: Bool = false
     @Published var importProgress: Float = 0
-    /// Set when a Files import finished with failed or skipped items.
-    @Published var importProblemMessage: String?
+    /// Set when a Files import could not start or finished with failed or skipped items.
+    @Published var importProblem: ImportProblem?
     @Published var photoThumbnails: [String: UIImage] = [:]   // keyed by photoName
     @Published var videoThumbnails: [String: UIImage] = [:]   // keyed by videoName
 
@@ -90,6 +90,9 @@ final class MixedMediaGalleryViewModel: ObservableObject {
 
     @Injected(\.clock)
     private var clock: Clock
+
+    @Injected(\.importMediaFilesUseCase)
+    private var importMediaFilesUseCase: ImportMediaFilesUseCase
 
     @Injected(\.addDecoyPhotoUseCase)
     private var addDecoyPhotoUseCase: AddDecoyPhotoUseCase
@@ -474,7 +477,9 @@ final class MixedMediaGalleryViewModel: ObservableObject {
                         if imported { hadSuccessfulImport = true }
                     }
                 } else if let data = try? await item.loadTransferable(type: Data.self) {
-                    if await processImportedImageData(data) { hadSuccessfulImport = true }
+                    if await secureImageRepository.importImage(data: data, timestamp: clock.now) {
+                        hadSuccessfulImport = true
+                    }
                 }
             }
 
@@ -498,7 +503,7 @@ final class MixedMediaGalleryViewModel: ObservableObject {
             urls = picked
         case .failure(let error):
             Logger.ui.error("File picker failed", metadata: ["error": .string(error.localizedDescription)])
-            importProblemMessage = "The selected files could not be opened."
+            importProblem = .couldNotOpenFiles
             return
         }
         guard !urls.isEmpty else { return }
@@ -507,39 +512,14 @@ final class MixedMediaGalleryViewModel: ObservableObject {
         importProgress = 0
 
         Task {
-            let repository = secureImageRepository
-            let importer = MediaFileImporter(
-                importVideo: { await repository.importVideo(from: $0) },
-                importImage: { [weak self] data in await self?.processImportedImageData(data) ?? false }
-            )
-            let outcome = await importer.importFiles(urls) { [weak self] in self?.importProgress = $0 }
+            let outcome = await importMediaFilesUseCase.importFiles(urls) { [weak self] in self?.importProgress = $0 }
 
             try? await Task.sleep(for: .milliseconds(300))
             isImporting = false
-            importProblemMessage = outcome.problemSummary
+            importProblem = outcome.hasProblems ? .partial(outcome) : nil
             if outcome.imported > 0 {
                 loadMediaItems()
             }
-        }
-    }
-
-    private func processImportedImageData(_ imageData: Data) async -> Bool {
-        guard let image = UIImage(data: imageData) else { return false }
-        let capturedImage = CapturedImage(
-            sensorBitmap: image, timestamp: clock.now, rotationDegrees: 0
-        )
-        do {
-            _ = try await secureImageRepository.saveImage(
-                capturedImage,
-                location: nil,
-                applyRotation: true
-            )
-            return true
-        } catch {
-            Logger.storage.error("Error saving imported photo", metadata: [
-                "error": .string(error.localizedDescription)
-            ])
-            return false
         }
     }
 

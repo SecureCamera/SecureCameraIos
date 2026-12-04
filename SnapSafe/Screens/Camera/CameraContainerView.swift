@@ -48,9 +48,8 @@ struct CameraContainerView: View {
             })
             .ignoresSafeArea()
 
-            #if DEBUG
             // Screenshot runs: simulators have no camera, so show a sample photo as the preview.
-            if let backdrop = UITestDataLoader.cameraBackdropImage() {
+            if let backdrop = cameraModel.previewBackdrop {
                 // Overlay on a clear view so the oversized image can't affect layout.
                 Color.clear
                     .overlay {
@@ -62,7 +61,6 @@ struct CameraContainerView: View {
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
             }
-            #endif
 
             if isShutterAnimating {
                 Color.black

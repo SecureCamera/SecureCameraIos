@@ -13,7 +13,7 @@ struct SecurityWipeSteps {
     /// Destroys key material (hardware keys and DEKs). After this, any data left
     /// on disk can no longer be decrypted.
     let destroyKeys: () async -> Void
-    /// Deletes photos, thumbnails and their caches.
+    /// Deletes photos, videos, thumbnails and their caches.
     let deleteMedia: () async -> Void
     /// Erases the PIN record, failed-attempt counter and intro state.
     let eraseSettings: () async -> Void

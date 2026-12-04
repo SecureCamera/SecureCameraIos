@@ -180,13 +180,14 @@
 		C0FFEE000000000000000112 /* MinimumVisibilityGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000111 /* MinimumVisibilityGate.swift */; };
 		C0FFEE000000000000000122 /* MinimumVisibilityGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000121 /* MinimumVisibilityGateTests.swift */; };
 		C0FFEE000000000000000201 /* PinStrengthCheckUseCaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000200 /* PinStrengthCheckUseCaseTests.swift */; };
+		C0FFEE00000000000000022D /* ImportProblem.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE00000000000000022C /* ImportProblem.swift */; };
 		C0FFEE000000000000000227 /* SecurityWipeSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000226 /* SecurityWipeSteps.swift */; };
 		C0FFEE000000000000000225 /* SecurityResetOrderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000224 /* SecurityResetOrderTests.swift */; };
 		C0FFEE000000000000000211 /* VideoPlaybackPreferencesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000210 /* VideoPlaybackPreferencesTests.swift */; };
 		C0FFEE000000000000000213 /* VideoPlaybackPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000212 /* VideoPlaybackPreferences.swift */; };
-		C0FFEE000000000000000215 /* MediaFileImporterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000214 /* MediaFileImporterTests.swift */; };
+		C0FFEE000000000000000215 /* ImportMediaFilesUseCaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000214 /* ImportMediaFilesUseCaseTests.swift */; };
 		C0FFEE000000000000000217 /* FileImportResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000216 /* FileImportResult.swift */; };
-		C0FFEE000000000000000219 /* MediaFileImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000218 /* MediaFileImporter.swift */; };
+		C0FFEE000000000000000219 /* ImportMediaFilesUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000218 /* ImportMediaFilesUseCase.swift */; };
 		C0FFEE000000000000000229 /* SingleWindowGuardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000228 /* SingleWindowGuardTests.swift */; };
 		C0FFEE00000000000000022B /* FailedAttemptDurabilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE00000000000000022A /* FailedAttemptDurabilityTests.swift */; };
 		C0FFEE00000000000000022F /* VerifyPinUseCaseAttemptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE00000000000000022E /* VerifyPinUseCaseAttemptTests.swift */; };
@@ -384,13 +385,14 @@
 		C0FFEE000000000000000111 /* MinimumVisibilityGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MinimumVisibilityGate.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000121 /* MinimumVisibilityGateTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MinimumVisibilityGateTests.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000200 /* PinStrengthCheckUseCaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinStrengthCheckUseCaseTests.swift; sourceTree = "<group>"; };
+		C0FFEE00000000000000022C /* ImportProblem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportProblem.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000226 /* SecurityWipeSteps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecurityWipeSteps.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000224 /* SecurityResetOrderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecurityResetOrderTests.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000210 /* VideoPlaybackPreferencesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPlaybackPreferencesTests.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000212 /* VideoPlaybackPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPlaybackPreferences.swift; sourceTree = "<group>"; };
-		C0FFEE000000000000000214 /* MediaFileImporterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaFileImporterTests.swift; sourceTree = "<group>"; };
+		C0FFEE000000000000000214 /* ImportMediaFilesUseCaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportMediaFilesUseCaseTests.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000216 /* FileImportResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileImportResult.swift; sourceTree = "<group>"; };
-		C0FFEE000000000000000218 /* MediaFileImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaFileImporter.swift; sourceTree = "<group>"; };
+		C0FFEE000000000000000218 /* ImportMediaFilesUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportMediaFilesUseCase.swift; sourceTree = "<group>"; };
 		C0FFEE000000000000000228 /* SingleWindowGuardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SingleWindowGuardTests.swift; sourceTree = "<group>"; };
 		C0FFEE00000000000000022A /* FailedAttemptDurabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FailedAttemptDurabilityTests.swift; sourceTree = "<group>"; };
 		C0FFEE00000000000000022E /* VerifyPinUseCaseAttemptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerifyPinUseCaseAttemptTests.swift; sourceTree = "<group>"; };
@@ -619,10 +621,9 @@
 		667FF81F2E6C9E0B00FB3E02 /* Gallery */ = {
 			isa = PBXGroup;
 			children = (
+				C0FFEE00000000000000022C /* ImportProblem.swift */,
 				667FF81A2E6C9D1400FB3E02 /* PhotoCell.swift */,
 				A91DBC502DE58191001F42ED /* SecureGalleryView.swift */,
-				C0FFEE000000000000000216 /* FileImportResult.swift */,
-				C0FFEE000000000000000218 /* MediaFileImporter.swift */,
 			);
 			path = Gallery;
 			sourceTree = "<group>";
@@ -702,6 +703,8 @@
 				663C7E1F2E6FED9A00967B9E /* InvalidateSessionUseCase.swift */,
 				663C7E202E6FED9A00967B9E /* PinStrengthCheckUseCase.swift */,
 				C0FFEE000000000000000226 /* SecurityWipeSteps.swift */,
+				C0FFEE000000000000000216 /* FileImportResult.swift */,
+				C0FFEE000000000000000218 /* ImportMediaFilesUseCase.swift */,
 				C0FFEE000000000000000222 /* PinKeyboardPolicy.swift */,
 				663C7E2E2E71121600967B9E /* PrepareForSharingUseCase.swift */,
 				6660FC442E77CE4000C0B617 /* RemoveDecoyPhotoUseCase.swift */,
@@ -848,7 +851,7 @@
 				C0FFEE000000000000000200 /* PinStrengthCheckUseCaseTests.swift */,
 				C0FFEE000000000000000224 /* SecurityResetOrderTests.swift */,
 				C0FFEE000000000000000210 /* VideoPlaybackPreferencesTests.swift */,
-				C0FFEE000000000000000214 /* MediaFileImporterTests.swift */,
+				C0FFEE000000000000000214 /* ImportMediaFilesUseCaseTests.swift */,
 				C0FFEE000000000000000220 /* PinKeyboardPolicyTests.swift */,
 				C0FFEE000000000000000228 /* SingleWindowGuardTests.swift */,
 				C0FFEE00000000000000022A /* FailedAttemptDurabilityTests.swift */,
@@ -1077,12 +1080,13 @@
 				A9F425122E95CAB90028EB13 /* PhotoPageViewController.swift in Sources */,
 				A9F425132E95CAB90028EB13 /* PagerChromeState.swift in Sources */,
 				C0FFEE000000000000000213 /* VideoPlaybackPreferences.swift in Sources */,
-				C0FFEE000000000000000219 /* MediaFileImporter.swift in Sources */,
+				C0FFEE000000000000000219 /* ImportMediaFilesUseCase.swift in Sources */,
 				C0FFEE000000000000000223 /* PinKeyboardPolicy.swift in Sources */,
 				C0FFEE000000000000000217 /* FileImportResult.swift in Sources */,
 				663C7E252E6FED9A00967B9E /* InvalidateSessionUseCase.swift in Sources */,
 				663C7E262E6FED9A00967B9E /* AddDecoyPhotoUseCase.swift in Sources */,
 				663C7E272E6FED9A00967B9E /* PinStrengthCheckUseCase.swift in Sources */,
+				C0FFEE00000000000000022D /* ImportProblem.swift in Sources */,
 				C0FFEE000000000000000227 /* SecurityWipeSteps.swift in Sources */,
 				A9F9DD4E2EA0735A003FC66E /* OrientationManager.swift in Sources */,
 				6660FC452E77CE4B00C0B617 /* RemoveDecoyPhotoUseCase.swift in Sources */,
@@ -1206,7 +1210,7 @@
 				C0FFEE000000000000000201 /* PinStrengthCheckUseCaseTests.swift in Sources */,
 				C0FFEE000000000000000225 /* SecurityResetOrderTests.swift in Sources */,
 				C0FFEE000000000000000211 /* VideoPlaybackPreferencesTests.swift in Sources */,
-				C0FFEE000000000000000215 /* MediaFileImporterTests.swift in Sources */,
+				C0FFEE000000000000000215 /* ImportMediaFilesUseCaseTests.swift in Sources */,
 				C0FFEE000000000000000221 /* PinKeyboardPolicyTests.swift in Sources */,
 				C0FFEE000000000000000229 /* SingleWindowGuardTests.swift in Sources */,
 				C0FFEE00000000000000022B /* FailedAttemptDurabilityTests.swift in Sources */,

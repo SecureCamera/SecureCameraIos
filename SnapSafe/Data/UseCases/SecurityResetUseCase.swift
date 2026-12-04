@@ -60,30 +60,7 @@ final class SecurityResetUseCase: @unchecked Sendable {
     func reset() async {
         await steps.destroyKeys()
         await steps.deleteMedia()
-        deleteAllVideos()
         await steps.eraseSettings()
         Logger.security.info("Security Reset Complete!")
-    }
-
-    /// Delete all video files (both temp .mov and encrypted .secv).
-    private func deleteAllVideos() {
-        let appSupportPath = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let videosDir = appSupportPath.appendingPathComponent("videos")
-
-        guard FileManager.default.fileExists(atPath: videosDir.path) else { return }
-
-        do {
-            let files = try FileManager.default.contentsOfDirectory(at: videosDir, includingPropertiesForKeys: nil)
-            for file in files {
-                try FileManager.default.removeItem(at: file)
-            }
-            Logger.security.info("Deleted all video files during security reset", metadata: [
-                "count": .stringConvertible(files.count)
-            ])
-        } catch {
-            Logger.security.error("Failed to delete video files during security reset", metadata: [
-                "error": .string(error.localizedDescription)
-            ])
-        }
     }
 }

@@ -1,5 +1,5 @@
 //
-//  MediaFileImporterTests.swift
+//  ImportMediaFilesUseCaseTests.swift
 //  SnapSafe
 //
 
@@ -15,8 +15,8 @@ private final class RecordingSink {
     var videoResult = true
     var imageResult = true
 
-    func makeImporter() -> MediaFileImporter {
-        MediaFileImporter(
+    func makeImporter() -> ImportMediaFilesUseCase {
+        ImportMediaFilesUseCase(
             importVideo: { [self] url in
                 videoURLs.append(url)
                 videoExistedAtCall.append(FileManager.default.fileExists(atPath: url.path))
@@ -31,7 +31,7 @@ private final class RecordingSink {
 }
 
 @MainActor
-final class MediaFileImporterTests: XCTestCase {
+final class ImportMediaFilesUseCaseTests: XCTestCase {
 
     private var directory: URL!
     private var sink: RecordingSink!
@@ -39,7 +39,7 @@ final class MediaFileImporterTests: XCTestCase {
     override func setUp() async throws {
         try await super.setUp()
         directory = FileManager.default.temporaryDirectory
-            .appending(path: "MediaFileImporterTests-\(UUID().uuidString)")
+            .appending(path: "ImportMediaFilesUseCaseTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         sink = RecordingSink()
     }
@@ -118,9 +118,9 @@ final class MediaFileImporterTests: XCTestCase {
         XCTAssertEqual(reported, [0, Float(1) / 3, Float(2) / 3, 1])
     }
 
-    func testSummaryMessageOnlyWhenSomethingWentWrong() {
-        XCTAssertNil(FileImportResult(imported: 3, failed: 0, skipped: 0).problemSummary)
-        XCTAssertNotNil(FileImportResult(imported: 2, failed: 1, skipped: 0).problemSummary)
-        XCTAssertNotNil(FileImportResult(imported: 0, failed: 0, skipped: 2).problemSummary)
+    func testHasProblemsOnlyWhenSomethingFailedOrWasSkipped() {
+        XCTAssertFalse(FileImportResult(imported: 3, failed: 0, skipped: 0).hasProblems)
+        XCTAssertTrue(FileImportResult(imported: 2, failed: 1, skipped: 0).hasProblems)
+        XCTAssertTrue(FileImportResult(imported: 0, failed: 0, skipped: 2).hasProblems)
     }
 }

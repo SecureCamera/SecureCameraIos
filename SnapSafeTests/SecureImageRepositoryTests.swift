@@ -485,6 +485,24 @@ final class SecureImageRepositoryTests: XCTestCase {
         return image
     }
 
+    // MARK: - Importing image data
+
+    func testImportImageDataStoresAPhoto() async {
+        let imported = await repository.importImage(data: createTestImageData(), timestamp: Date())
+
+        XCTAssertTrue(imported, "valid image data should import")
+        let photos = await repository.getPhotos()
+        XCTAssertEqual(photos.count, 1, "expected 1 stored photo, found \(photos.count)")
+    }
+
+    func testImportImageDataRejectsDataThatIsNotAnImage() async {
+        let imported = await repository.importImage(data: Data("not an image".utf8), timestamp: Date())
+
+        XCTAssertFalse(imported, "non-image data must not import")
+        let photos = await repository.getPhotos()
+        XCTAssertTrue(photos.isEmpty, "expected no photos, found \(photos.count)")
+    }
+
     private func createTestImageData() -> Data {
         let image = createTestUIImage()
         return image.jpegData(compressionQuality: 1.0)!

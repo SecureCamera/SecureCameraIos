@@ -1,5 +1,5 @@
 //
-//  MediaFileImporter.swift
+//  ImportMediaFilesUseCase.swift
 //  SnapSafe
 //
 
@@ -11,11 +11,26 @@ import UniformTypeIdentifiers
 /// Storage is injected as closures so the file handling can be tested without
 /// the encryption stack. Originals are never modified or deleted.
 @MainActor
-struct MediaFileImporter {
-    /// Encrypts and stores a plaintext video at a URL the importer owns.
-    let importVideo: (URL) async -> Bool
+final class ImportMediaFilesUseCase {
+    /// Encrypts and stores a plaintext video at a URL the use case owns.
+    private let importVideo: (URL) async -> Bool
     /// Stores image data as a new photo.
-    let importImage: (Data) async -> Bool
+    private let importImage: (Data) async -> Bool
+
+    init(
+        importVideo: @escaping (URL) async -> Bool,
+        importImage: @escaping (Data) async -> Bool
+    ) {
+        self.importVideo = importVideo
+        self.importImage = importImage
+    }
+
+    convenience init(imageRepository: SecureImageRepository, clock: Clock) {
+        self.init(
+            importVideo: { await imageRepository.importVideo(from: $0) },
+            importImage: { await imageRepository.importImage(data: $0, timestamp: clock.now) }
+        )
+    }
 
     /// Imports every URL in order, reporting progress (0...1) before each file and at the end.
     func importFiles(_ urls: [URL], onProgress: (Float) -> Void) async -> FileImportResult {

@@ -25,6 +25,16 @@ class CameraViewModel: NSObject, ObservableObject {
         return false
         #endif
     }
+    /// A photo shown in place of the camera feed for screenshot runs, where the
+    /// simulator has no camera. Always `nil` outside Debug builds.
+    let previewBackdrop: UIImage? = {
+        #if DEBUG
+        return UITestDataLoader.cameraBackdropImage()
+        #else
+        return nil
+        #endif
+    }()
+
     // MARK: - Services
 
     private let permissionService = CameraPermissionService()

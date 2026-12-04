@@ -266,14 +266,14 @@ struct SecureGalleryView: View {
         .alert(
             "Import",
             isPresented: Binding(
-                get: { viewModel.importProblemMessage != nil },
-                set: { if !$0 { viewModel.importProblemMessage = nil } }
+                get: { viewModel.importProblem != nil },
+                set: { if !$0 { viewModel.importProblem = nil } }
             ),
             actions: {
                 Button("OK", role: .cancel) {}
             },
             message: {
-                Text(viewModel.importProblemMessage ?? "")
+                viewModel.importProblem?.message
             }
         )
         .alert(

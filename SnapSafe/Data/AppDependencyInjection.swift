@@ -138,6 +138,14 @@ extension Container {
     }
     
     @MainActor
+    var importMediaFilesUseCase: Factory<ImportMediaFilesUseCase> {
+        self { @MainActor in ImportMediaFilesUseCase(
+            imageRepository: self.secureImageRepository(),
+            clock: self.clock()
+        ) }
+    }
+
+    @MainActor
     var securityResetUseCase: Factory<SecurityResetUseCase> {
         self { @MainActor in SecurityResetUseCase(
             authManager: self.authorizationRepository(), imageRepository: self.secureImageRepository(), encryptionScheme: self.encryptionScheme(),

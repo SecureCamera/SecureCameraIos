@@ -71,9 +71,10 @@ actor SecureImageRepository {
     }
 
     /// Resets all security-related data when a security failure occurs.
-    /// Deletes all images and thumbnails and evicts all in-memory data.
+    /// Deletes all images, videos and thumbnails and evicts all in-memory data.
     func securityFailureReset() async {
         deleteAllImages()
+        deleteAllVideos()
         deleteAllVideoThumbnails()
         deleteAllDecoyVideoThumbnails()
         clearAllThumbnails()
@@ -93,6 +94,26 @@ actor SecureImageRepository {
         restoreDecoyVideoThumbnails()
         clearAllThumbnails()
         await evictKey()
+    }
+
+    /// Deletes every video file, decoy or not.
+    func deleteAllVideos() {
+        let videosDir = getVideosDirectory()
+        guard FileManager.default.fileExists(atPath: videosDir.path) else { return }
+
+        do {
+            let files = try FileManager.default.contentsOfDirectory(at: videosDir, includingPropertiesForKeys: nil)
+            for file in files {
+                try FileManager.default.removeItem(at: file)
+            }
+            Logger.security.info("Deleted all video files during security reset", metadata: [
+                "count": .stringConvertible(files.count)
+            ])
+        } catch {
+            Logger.security.error("Failed to delete video files during security reset", metadata: [
+                "error": .string(error.localizedDescription)
+            ])
+        }
     }
 
     private func clearAllThumbnails() {
@@ -418,6 +439,23 @@ actor SecureImageRepository {
     }
 
     // MARK: - Video Import
+
+    /// Imports image bytes (e.g. from the photo library or the Files app) as a new
+    /// photo. The image is stored upright, without location data.
+    /// - Returns: `false` if the data is not a decodable image or could not be stored.
+    func importImage(data: Data, timestamp: Date) async -> Bool {
+        guard let image = UIImage(data: data) else { return false }
+        let captured = CapturedImage(sensorBitmap: image, timestamp: timestamp, rotationDegrees: 0)
+        do {
+            _ = try await saveImage(captured, location: nil, applyRotation: true)
+            return true
+        } catch {
+            Logger.storage.error("Error saving imported photo", metadata: [
+                "error": .string(error.localizedDescription)
+            ])
+            return false
+        }
+    }
 
     /// Imports a plaintext video (e.g. from the photo library): encrypts it to
     /// SECV with the current key in the videos directory and stores a thumbnail.
