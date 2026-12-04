@@ -32,7 +32,6 @@ Settings, as environment variables:
 |---|---|---|
 | `MAXATTEMPTS` | `2` | lockout threshold (the app uses 10; the structure of every result is the same for any value) |
 | `MAXCRASHES` | `1` | how many process kills TLC may inject (`0` disables kills) |
-| `FLOWS` | `{f1}` | concurrent verification flows. The app is full-screen only (`UIRequiresFullScreen`), so one PIN screen exists at a time. `'{f1, f2}'` models two windows |
 | `TLA_JAR` | `~/.local/share/tla2tools/tla2tools.jar` | location of the checker |
 
 ## Reading the output
@@ -82,8 +81,8 @@ The final state lists the variables. `consec` and `won` and `lucky` and `wipeTri
 One flow, `MaxAttempts = 2`, one process kill: **every property holds.** The same holds with two
 process kills, with `MaxAttempts = 3`, and with kills disabled.
 
-With `FLOWS='{f1, f2}'` several properties are violated. That configuration needs two concurrent
-verification flows, which the app prevents (see "Limits").
+The model assumes exactly one verification flow at a time, because the app is single-window (see
+"Limits").
 
 `FINDINGS.md` explains the design decisions the properties depend on, and the known limits.
 
@@ -103,7 +102,7 @@ about the Swift code.
 
 - The attacker is not a separate process. TLC picks every input at every step, which covers an
   attacker who can type anything and kill the app at any moment.
-- Two concurrent flows break several properties: a pill flow that started before a wipe finishes can
+- The model assumes one flow. Two concurrent flows (`FLOWS='{f1, f2}'` in `check.sh`) break several properties: a pill flow that started before a wipe finishes can
   write a PIN record after it, and one flow's success can reset the counter under another flow's
   wipe. The app prevents this by being single-window (`UIRequiresFullScreen = YES` and
   `UIApplicationSupportsMultipleScenes = NO`), and `SingleWindowGuardTests` fails if either changes.

@@ -15,8 +15,6 @@
 #   TLA_JAR       path to tla2tools.jar     (default ~/.local/share/tla2tools/tla2tools.jar)
 #   MAXATTEMPTS   lockout threshold         (default 2; the app uses 10)
 #   MAXCRASHES    process kills TLC may inject (default 1; 0 disables kills)
-#   FLOWS         concurrent verification flows (default '{f1}': the app is full-screen only,
-#                 so one PIN screen exists at a time; '{f1, f2}' models two windows)
 #
 # Needs Java 17+ and tla2tools.jar. See README.md.
 set -euo pipefail
@@ -40,8 +38,9 @@ promise() {
 PROPS=("$@")
 [[ ${#PROPS[@]} -eq 0 ]] && PROPS=("${ALL_PROPS[@]}")
 
-FLOWS="${FLOWS:-}"
-[[ -z "$FLOWS" ]] && FLOWS='{f1}'
+# The app is single-window (UIRequiresFullScreen, no multiple scenes), so exactly one
+# PIN-verification flow exists at a time. This is an assumption of the model, not a setting.
+FLOWS='{f1}'
 MAXATTEMPTS="${MAXATTEMPTS:-2}"
 MAXCRASHES="${MAXCRASHES:-1}"
 JAR="${TLA_JAR:-$HOME/.local/share/tla2tools/tla2tools.jar}"

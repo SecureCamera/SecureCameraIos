@@ -35,7 +35,7 @@ EXTENDS Integers, Sequences, TLC
 
 CONSTANTS
     MaxAttempts,      \* lockout threshold (AuthorizationRepository.MAX_FAILED_ATTEMPTS)
-    Flows,            \* concurrent verification flows, e.g. two iPad scenes
+    Flows,            \* concurrent verification flows, the app guarantees exactly one (single-window)
     MaxCrashes        \* how many process kills the checker may inject
 
 VARIABLES
