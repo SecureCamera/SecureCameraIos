@@ -86,16 +86,18 @@ On failure it lists the offending files; add each to the `SnapSafeTests` target
 
 ## Cutting a release
 
-1. Make sure `main` is green (the build-and-test workflow passes).
-2. Tag the release commit and push the tag:
+1. Make sure `main` is green (the build-and-test workflow passes) and your local `main` is up to date.
+2. Run the release script. It bumps the version and build number, commits, and tags that commit:
 
    ```bash
-   git tag v1.3.0
-   git push origin v1.3.0
+   scripts/promote_release.py 1.5.0
+   git push --atomic origin main v1.5.0
    ```
 
 3. The `Publish iOS Release` workflow builds the IPA, creates the GitHub Release,
    and uploads the build to App Store Connect.
+
+See [docs/HOW-TO-RELEASE.md](docs/HOW-TO-RELEASE.md) for the full checklist.
 
 Release signing/upload requires the repository secrets used by the workflow:
 the distribution certificate/profile import, and the App Store Connect API key
