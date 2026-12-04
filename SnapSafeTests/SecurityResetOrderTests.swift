@@ -8,7 +8,7 @@ import XCTest
 
 /// A wipe can be interrupted at any point (process kill, crash). The order of
 /// its stages decides what such an interruption leaves behind, so it is
-/// pinned here. See docs/tla/FINDINGS.md, finding 4.
+/// pinned here. See docs/tla/FINDINGS.md, design decision 3.
 final class SecurityResetOrderTests: XCTestCase {
 
     /// Collects stage names in the order they ran.

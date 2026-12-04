@@ -36,18 +36,7 @@ EXTENDS Integers, Sequences, TLC
 CONSTANTS
     MaxAttempts,      \* lockout threshold (AuthorizationRepository.MAX_FAILED_ATTEMPTS)
     Flows,            \* concurrent verification flows, e.g. two iPad scenes
-    MaxCrashes,       \* how many process kills the checker may inject
-    \* Design switches. All FALSE = the code as it is today.
-    ReserveFirst,     \* count the attempt BEFORE evaluating the PIN
-    FixAuthAfterKey,  \* derive the key first, authorize the session only if it worked
-    FixWipeOrder,     \* wipe: destroy keys first, erase the lockout counter last
-    RevokeOnDeriveFailure, \* cheap variant of FixAuthAfterKey: if key derivation fails,
-                           \* clear the authorized flag that authorizePin already set
-    EvictIfLockedAfterDerive, \* after key derivation, if the session is no longer authorized
-                           \* (locked meanwhile), evict the key that was just cached
-    RefuseAtLimit          \* cheap variant of ReserveFirst: verifyPin reads the persisted
-                           \* counter first and refuses (re-triggering the wipe) at the limit,
-                           \* but still counts a wrong guess AFTER evaluating it
+    MaxCrashes        \* how many process kills the checker may inject
 
 VARIABLES
     \* ---- persisted (survive a process kill) ----
@@ -79,7 +68,7 @@ NoWipe == -1
 
 Inputs == {"real", "pill", "bad"}
 PCs == {"idle", "pillCheck", "pillDek", "pillPhotos", "pillPin",
-        "auth", "authz", "reset", "derive", "inc", "ui"}
+        "auth", "authz", "reset", "derive", "ui"}
 
 TypeOK ==
     /\ stored \in {"real", "pill", "none"}
@@ -122,24 +111,22 @@ Start(f, i) ==
     /\ fs[f].pc = "idle"
     /\ stored # "none"
     /\ ~authorized          \* the PIN screen is only shown while locked
-    /\ IF (ReserveFirst \/ RefuseAtLimit) /\ failed >= MaxAttempts
-         \* Fixed design: refuse to evaluate, and re-trigger the wipe
-         \* from persisted state (level-triggered, not edge-triggered).
-         \* (VerifyPinUseCase.verifyPin reads the persisted counter first.)
-         THEN /\ fs' = [fs EXCEPT ![f].pc = "ui", ![f].inp = i,
-                                  ![f].ret = failed, ![f].res = "none"]
-              /\ UNCHANGED failed
-         ELSE IF ReserveFirst
-                \* Fixed design: atomically count the attempt, THEN evaluate.
-                THEN /\ fs' = [fs EXCEPT ![f].pc = "pillCheck", ![f].inp = i,
-                                         ![f].ret = failed + 1, ![f].res = "none"]
-                     /\ failed' = failed + 1
-                ELSE /\ fs' = [fs EXCEPT ![f].pc = "pillCheck", ![f].inp = i,
-                                         ![f].res = "none"]
-                     /\ UNCHANGED failed
+    /\ IF failed >= MaxAttempts
+         \* verifyPin reads the persisted counter first and refuses to evaluate
+         \* at the limit; the view model then (re-)triggers the wipe.
+         THEN fs' = [fs EXCEPT ![f].pc = "ui", ![f].inp = i,
+                               ![f].ret = failed, ![f].res = "none"]
+         \* Otherwise the attempt is counted and persisted FIRST, then the PIN
+         \* is evaluated. A correct PIN consumes the reservation (Reset).
+         ELSE fs' = [fs EXCEPT ![f].pc = "pillCheck", ![f].inp = i,
+                               ![f].ret = failed + 1, ![f].res = "none"]
+    /\ failed' = IF failed >= MaxAttempts THEN failed ELSE failed + 1
     /\ UNCHANGED <<stored, pillCfg, photos, dekOld, hwKeys, mem, wipe, gh>>
 
-\* hasPoisonPillPin() && verifyPoisonPillPin(pin)
+\* hasPoisonPillPin() && verifyPoisonPillPin(pin), then
+\* pinRepository.preparePoisonPillActivation(): reads the stored pill record,
+\* which the verification just proved exists. Nothing is written or deleted
+\* yet, and nothing here can fail.
 PillCheck(f) ==
     /\ fs[f].pc = "pillCheck"
     /\ Goto(f, IF pillCfg /\ fs[f].inp = "pill" THEN "pillDek" ELSE "auth")
@@ -160,12 +147,11 @@ PillPhotos(f) ==
     /\ Goto(f, "pillPin")
     /\ UNCHANGED <<stored, pillCfg, failed, dekOld, hwKeys, authorized, wipe, gh>>
 
-\* pinRepository.activatePoisonPill: the pill PIN becomes THE PIN.
-\* The code logs and swallows errors here, so it may silently not happen.
+\* pinRepository.commitPoisonPillActivation: the pill PIN becomes THE PIN.
+\* A plain settings write of the record read above; it does not fail.
 PillPin(f) ==
     /\ fs[f].pc = "pillPin"
-    /\ \/ /\ stored' = "pill" /\ pillCfg' = FALSE
-       \/ /\ UNCHANGED <<stored, pillCfg>>
+    /\ stored' = "pill" /\ pillCfg' = FALSE
     /\ Goto(f, "auth")
     /\ UNCHANGED <<failed, photos, dekOld, hwKeys, mem, wipe, gh>>
 
@@ -174,77 +160,57 @@ Auth(f) ==
     /\ fs[f].pc = "auth"
     /\ LET ok == stored # "none" /\ fs[f].inp = stored
        IN /\ fs' = [fs EXCEPT ![f].res = IF ok THEN "ok" ELSE "reject",
-                              ![f].pc = IF ok
-                                          THEN (IF FixAuthAfterKey THEN "derive" ELSE "authz")
-                                          ELSE (IF ReserveFirst THEN "ui" ELSE "inc")]
+                              ![f].pc = IF ok THEN "authz" ELSE "ui"]
           /\ consec' = IF ok \/ stored = "none" THEN consec ELSE consec + 1
     /\ UNCHANGED <<pers, mem, wipe, wipeTriggered, crashes, won, lucky>>
 
-\* authRepository.authorizeSession()
+\* authorizePin: authRepository.authorizeSession(). The session is marked
+\* authorized BEFORE the key is derived.
 Authz(f) ==
     /\ fs[f].pc = "authz"
-    /\ IF FixAuthAfterKey /\ ~keyCached
-         THEN /\ Goto(f, "idle") /\ UNCHANGED authorized
-         ELSE /\ Goto(f, "reset") /\ authorized' = TRUE
-    /\ IF FixAuthAfterKey /\ ~keyCached
-         THEN UNCHANGED <<won, lucky>>
-         ELSE /\ won' = TRUE
-              /\ lucky' = (lucky \/ (~won /\ consec >= MaxAttempts))
+    /\ Goto(f, "reset") /\ authorized' = TRUE
+    /\ won' = TRUE
+    /\ lucky' = (lucky \/ (~won /\ consec >= MaxAttempts))
     /\ UNCHANGED <<pers, keyCached, wipe, wipeTriggered, consec, crashes>>
 
-\* authRepository.resetFailedAttempts()
+\* authorizePin: authRepository.resetFailedAttempts()
 Reset(f) ==
     /\ fs[f].pc = "reset"
     /\ failed' = 0 /\ consec' = 0
-    /\ Goto(f, IF FixAuthAfterKey THEN "idle" ELSE "derive")
+    /\ Goto(f, "derive")
     /\ UNCHANGED <<stored, pillCfg, photos, dekOld, hwKeys, mem, wipe, wipeTriggered, crashes, won, lucky>>
 
 \* encryptionScheme.deriveAndCacheKey: may fail transiently (device locked...).
 Derive(f) ==
     /\ fs[f].pc = "derive"
-    /\ \/ /\ keyCached' = IF EvictIfLockedAfterDerive /\ ~FixAuthAfterKey /\ ~authorized
-                                THEN FALSE ELSE TRUE
-          /\ Goto(f, IF FixAuthAfterKey THEN "authz" ELSE "idle")
-          /\ UNCHANGED <<failed, authorized>>
-       \/ /\ UNCHANGED keyCached
+    /\ \/ \* Success. If the session was locked while deriving, the key is
+          \* evicted again instead of being left in memory.
+          /\ keyCached' = authorized
           /\ Goto(f, "idle")
-          \* RevokeOnDeriveFailure: VerifyPinUseCase's catch block calls
-          \* authRepo.revokeAuthorization(). It only matters when the old
-          \* design already set the flag; the fixed design never did.
-          /\ authorized' = IF RevokeOnDeriveFailure THEN FALSE ELSE authorized
-          \* Fixed design refunds the reserved attempt: a transient failure
-          \* happens AFTER the PIN was proven correct, so it leaks nothing.
-          \* Never refund while a wipe is running (model-checking found that a
-          \* refund could lower the counter under an already-requested wipe).
-          /\ failed' = IF ReserveFirst /\ failed > 0 /\ wipe = NoWipe
-                         THEN failed - 1 ELSE failed
-    /\ UNCHANGED <<stored, pillCfg, photos, dekOld, hwKeys, wipe, gh>>
-
-\* authRepo.incrementFailedAttempts(): atomic read-modify-write (the M1 fix).
-Inc(f) ==
-    /\ fs[f].pc = "inc"
-    /\ failed' = failed + 1
-    /\ fs' = [fs EXCEPT ![f].ret = failed + 1, ![f].pc = "ui"]
-    /\ UNCHANGED <<stored, pillCfg, photos, dekOld, hwKeys, mem, wipe, gh>>
+          /\ UNCHANGED authorized
+       \/ \* Failure: verifyPin revokes the session and returns an error.
+          /\ UNCHANGED keyCached
+          /\ Goto(f, "idle")
+          /\ authorized' = FALSE
+    /\ UNCHANGED <<stored, pillCfg, failed, photos, dekOld, hwKeys, wipe, gh>>
 
 \* PINVerificationViewModel: `if failedAttempts >= MAX { Task { reset() } }`
 \* This is EDGE-triggered off the value this flow got back, not off storage.
 UI(f) ==
     /\ fs[f].pc = "ui"
     /\ Goto(f, "idle")
-    \* Today: judged from the count this flow got back (stale by now).
-    \* Fixed: judged from the live persisted counter.
-    /\ IF (IF ReserveFirst THEN failed ELSE fs[f].ret) >= MaxAttempts /\ wipe = NoWipe
+    \* Judged from the count this flow got back, which may be stale by now.
+    /\ IF fs[f].ret >= MaxAttempts /\ wipe = NoWipe
          THEN wipe' = 0 /\ wipeTriggered' = TRUE
          ELSE UNCHANGED <<wipe, wipeTriggered>>
     /\ UNCHANGED <<pers, mem, consec, crashes, won, lucky>>
 
 (***************************************************************************)
 (* SecurityResetUseCase.reset(): four separate awaited steps.              *)
-(* Current order: settings (PIN record + counter), photos, HW keys, DEKs.  *)
+(* Order: HW keys, DEKs, photos, then settings (PIN record + counter), so  *)
+(* the persisted counter keeps saying "wipe me" until the end.             *)
 (***************************************************************************)
-WipeOrder == IF FixWipeOrder THEN <<"hw", "dek", "photos", "settings">>
-                            ELSE <<"settings", "photos", "hw", "dek">>
+WipeOrder == <<"hw", "dek", "photos", "settings">>
 
 WipeEffect(name) ==
     /\ stored'    = IF name = "settings" THEN "none" ELSE stored
@@ -286,7 +252,7 @@ Next ==
     \/ \E f \in Flows, i \in Inputs : Start(f, i)
     \/ \E f \in Flows :
          \/ PillCheck(f) \/ PillDek(f) \/ PillPhotos(f) \/ PillPin(f)
-         \/ Auth(f) \/ Authz(f) \/ Reset(f) \/ Derive(f) \/ Inc(f) \/ UI(f)
+         \/ Auth(f) \/ Authz(f) \/ Reset(f) \/ Derive(f) \/ UI(f)
     \/ WipeStep
     \/ Lock
     \/ Crash
@@ -323,14 +289,6 @@ KeyOnlyWhileAuthorized ==
 \*     (the counter still says "wipe me").
 WipeCompleteness ==
     (wipeTriggered /\ wipe = NoWipe) => (~recoverable \/ failed >= MaxAttempts)
-
-\* Diagnostic (not a design promise): the signature of a LOST wipe. A wipe was
-\* requested and is no longer running, yet the PIN record is intact, the counter
-\* is back at 0 and everything is still recoverable. WipeCompleteness can be
-\* violated for several different reasons; this separates this one from the
-\* "interrupted after step 1" reason, where the PIN record is already gone.
-WipeLostWithPinIntact ==
-    ~(wipeTriggered /\ wipe = NoWipe /\ stored = "real" /\ failed = 0 /\ recoverable)
 
 \* P6. Entering the poison-pill PIN under duress must look like a normal
 \*     unlock. If real data is gone but the app says "invalid PIN", the
