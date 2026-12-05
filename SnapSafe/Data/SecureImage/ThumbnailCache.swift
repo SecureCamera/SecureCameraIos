@@ -5,10 +5,19 @@
 //  Created by Claude on 9/7/25.
 //
 
+import Combine
 import UIKit
 
 final class ThumbnailCache {
     private var cache = NSCache<NSString, UIImage>()
+    private let photoInvalidationsSubject = PassthroughSubject<String, Never>()
+
+    /// Emits a photo's name whenever its pixels changed (for example after an
+    /// obfuscation save). Anything that holds its own copy of the thumbnail, such
+    /// as the gallery's published dictionary, must drop or reload it.
+    var photoInvalidations: AnyPublisher<String, Never> {
+        photoInvalidationsSubject.eraseToAnyPublisher()
+    }
     
     init() {
         cache.countLimit = 100
@@ -42,8 +51,12 @@ final class ThumbnailCache {
         cache.removeObject(forKey: videoKey(name))
     }
 
-    func clearThumbnail(_ photoName: String) {
+    /// Drops the cached thumbnail and tells subscribers the photo's content changed.
+    /// Call this after the on-disk thumbnail has been removed, so a subscriber that
+    /// reloads immediately regenerates it from the new image.
+    func invalidatePhoto(_ photoName: String) {
         cache.removeObject(forKey: photoName as NSString)
+        photoInvalidationsSubject.send(photoName)
     }
     
     func clear() {

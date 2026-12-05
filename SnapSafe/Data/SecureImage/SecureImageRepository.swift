@@ -27,6 +27,10 @@ actor SecureImageRepository {
     /// have. The limit is shared across photos AND videos combined; the current
     /// total is `numDecoys()`. All add-decoy paths must enforce this constant.
     static let maxDecoyItems = 10
+    /// Bump this to make every install discard its on-disk photo thumbnails once
+    /// and regenerate them from the stored images. Version 2: thumbnails written
+    /// before obfuscated photos reliably refreshed them may not match the photo.
+    static let thumbnailFormatVersion = 2
 
     // MARK: - Dependencies
 
@@ -114,6 +118,18 @@ actor SecureImageRepository {
                 "error": .string(error.localizedDescription)
             ])
         }
+    }
+
+    /// Discards every on-disk photo thumbnail once per `thumbnailFormatVersion`.
+    /// Thumbnails are a cache: each is rebuilt from its photo on first use, so a
+    /// thumbnail that no longer matches its photo (for example one left from before
+    /// an obfuscation save) cannot survive an app update. Needs no key; cheap when
+    /// the marker is current.
+    func purgeOutdatedThumbnails() {
+        guard storage.getThumbnailFormatVersion() != Self.thumbnailFormatVersion else { return }
+        Logger.storage.info("Regenerating photo thumbnails for the current thumbnail format")
+        clearAllThumbnails()
+        storage.setThumbnailFormatVersion(Self.thumbnailFormatVersion)
     }
 
     private func clearAllThumbnails() {
@@ -682,10 +698,11 @@ actor SecureImageRepository {
         // Save the updated image
         try await encryptionScheme.encryptToFile(plain: processedData, targetFile: photoDef.photoFile)
 
-        // Clear thumbnail cache to force regeneration
-        thumbnailCache.clearThumbnail(photoDef.photoName)
+        // Remove the on-disk thumbnail first, then invalidate the in-memory copies.
+        // Subscribers reload on the signal, and must regenerate from the new image.
         let thumbnailFile = storage.getThumbnailFile(photoDef)
         try? FileManager.default.removeItem(at: thumbnailFile)
+        thumbnailCache.invalidatePhoto(photoDef.photoName)
     }
 
     // MARK: - Helper Methods

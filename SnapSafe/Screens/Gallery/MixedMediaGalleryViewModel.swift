@@ -131,6 +131,8 @@ final class MixedMediaGalleryViewModel: ObservableObject {
 
     func onAppear() {
         Task {
+            // Once per thumbnail format version, before any thumbnail loads.
+            await secureImageRepository.purgeOutdatedThumbnails()
             // Load encryption key first so videos get the key attached
             do {
                 let keyData = try await encryptionScheme.getDerivedKey()
@@ -209,6 +211,17 @@ final class MixedMediaGalleryViewModel: ObservableObject {
     private func invalidatePhotoThumbnail(_ photo: PhotoDef) {
         thumbnailCache.evictThumbnail(photo)
         photoThumbnails.removeValue(forKey: photo.photoName)
+    }
+
+    /// Drops the published thumbnail for a photo whose content changed and loads the
+    /// new one right away. The cell's `.task` is keyed by name, so it does not rerun
+    /// by itself when the dictionary entry disappears.
+    func photoThumbnailChanged(_ photoName: String) {
+        photoThumbnails.removeValue(forKey: photoName)
+        guard let photo = mediaItems.lazy.compactMap(\.photoDef).first(where: { $0.photoName == photoName }) else {
+            return
+        }
+        Task { await loadThumbnail(for: photo) }
     }
 
     /// Drops a video's thumbnail from both the in-memory cache and the published dict.
@@ -655,6 +668,15 @@ final class MixedMediaGalleryViewModel: ObservableObject {
     // MARK: - Observers
 
     private func setupObservers() {
+        // A photo's pixels changed (e.g. obfuscated). The published copy would
+        // otherwise keep showing the old image until the session locks.
+        thumbnailCache.photoInvalidations
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] photoName in
+                self?.photoThumbnailChanged(photoName)
+            }
+            .store(in: &cancellables)
+
         authorizationRepository.isAuthorized
             .receive(on: DispatchQueue.main)
             .sink { [weak self] isAuthorized in
