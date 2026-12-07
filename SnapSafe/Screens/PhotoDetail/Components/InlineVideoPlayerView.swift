@@ -52,83 +52,73 @@ struct InlineVideoPlayerView: View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            VStack(spacing: 12) {
-                // Video area — fills the space above the action bar. The
-                // transport bar overlays its bottom edge (may overlap the
-                // last sliver of the frame, which is acceptable).
-                ZStack {
-                    Group {
-                        if let player = viewModel.player {
-                            ZoomableScrollView(
-                                minZoom: 1.0,
-                                maxZoom: 6.0,
-                                isZoomed: $isZoomed,
-                                onSingleTap: {
-                                    withAnimation(.easeInOut(duration: 0.2)) {
-                                        viewModel.toggleControls()
-                                    }
-                                }
-                            ) {
-                                VideoSurfaceView(player: player)
-                            }
-                        } else if viewModel.isLoading {
-                            ProgressView()
-                                .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                                .scaleEffect(1.5)
-                        } else if viewModel.error != nil {
-                            VStack(spacing: 16) {
-                                Image(systemName: "exclamationmark.triangle")
-                                    .font(.largeTitle)
-                                    .foregroundStyle(.white.opacity(0.7))
-                                Text("Could not play video")
-                                    .foregroundStyle(.white.opacity(0.7))
+            // Video surface — fills the whole screen so the video is centered
+            // on the display, and stays put whether or not the chrome is shown.
+            Group {
+                if let player = viewModel.player {
+                    ZoomableScrollView(
+                        minZoom: 1.0,
+                        maxZoom: 6.0,
+                        isZoomed: $isZoomed,
+                        onSingleTap: {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                viewModel.toggleControls()
                             }
                         }
+                    ) {
+                        VideoSurfaceView(player: player)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                    if viewModel.showControls && !isChromeSuppressed {
-                        VStack {
-                            Spacer()
-                            VideoTransportBar(
-                                isPlaying: viewModel.isPlaying,
-                                didPlayToEnd: viewModel.didPlayToEnd,
-                                isMuted: viewModel.isMuted,
-                                currentTime: viewModel.currentTime,
-                                duration: viewModel.duration,
-                                fraction: $scrubFraction,
-                                onPlayPause: { viewModel.togglePlayback() },
-                                onReplay: { viewModel.replay() },
-                                onToggleMute: { viewModel.toggleMute() },
-                                onScrubBegan: { viewModel.beginScrubbing() },
-                                onScrubEnded: { viewModel.endScrubbing(atFraction: scrubFraction) }
-                            )
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-                        }
+                } else if viewModel.isLoading {
+                    ProgressView()
+                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                        .scaleEffect(1.5)
+                } else if viewModel.error != nil {
+                    VStack(spacing: 16) {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.largeTitle)
+                            .foregroundStyle(.white.opacity(0.7))
+                        Text("Could not play video")
+                            .foregroundStyle(.white.opacity(0.7))
                     }
-                }
-                .ignoresSafeArea(edges: .top)
-
-                // Action bar — sits BELOW the video area, never overlapping it.
-                // Use opacity (not conditional rendering) for the dismiss-drag
-                // fade so the VStack doesn't reflow mid-drag; reflow would race
-                // the offset update and make the video frame shake.
-                if viewModel.showControls {
-                    VideoDetailToolbar(
-                        onInfo: onInfo,
-                        onShare: { viewModel.share() },
-                        onDelete: { showDeleteConfirmation = true },
-                        onToggleDecoy: { viewModel.toggleDecoy() },
-                        showDecoyButton: viewModel.isPoisonPillConfigured,
-                        decoyButtonTitle: viewModel.decoyButtonTitle,
-                        decoyButtonIcon: viewModel.decoyButtonIcon,
-                        isDecoyOperationLoading: viewModel.isDecoyOperationLoading
-                    )
-                    .opacity(isChromeSuppressed ? 0 : 1)
-                    .allowsHitTesting(!isChromeSuppressed)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ignoresSafeArea()
+
+            // Chrome — overlaid at the bottom so it never affects the video's
+            // layout. Both bars are faded with opacity (never conditionally
+            // rendered) so nothing reflows when they hide or mid-dismiss drag.
+            let isChromeVisible = viewModel.showControls && !isChromeSuppressed
+            VStack(spacing: 12) {
+                Spacer()
+                    .allowsHitTesting(false)
+                VideoTransportBar(
+                    isPlaying: viewModel.isPlaying,
+                    didPlayToEnd: viewModel.didPlayToEnd,
+                    isMuted: viewModel.isMuted,
+                    currentTime: viewModel.currentTime,
+                    duration: viewModel.duration,
+                    fraction: $scrubFraction,
+                    onPlayPause: { viewModel.togglePlayback() },
+                    onReplay: { viewModel.replay() },
+                    onToggleMute: { viewModel.toggleMute() },
+                    onScrubBegan: { viewModel.beginScrubbing() },
+                    onScrubEnded: { viewModel.endScrubbing(atFraction: scrubFraction) }
+                )
+                VideoDetailToolbar(
+                    onInfo: onInfo,
+                    onShare: { viewModel.share() },
+                    onDelete: { showDeleteConfirmation = true },
+                    onToggleDecoy: { viewModel.toggleDecoy() },
+                    showDecoyButton: viewModel.isPoisonPillConfigured,
+                    decoyButtonTitle: viewModel.decoyButtonTitle,
+                    decoyButtonIcon: viewModel.decoyButtonIcon,
+                    isDecoyOperationLoading: viewModel.isDecoyOperationLoading
+                )
+            }
+            .opacity(isChromeVisible ? 1 : 0)
+            .allowsHitTesting(isChromeVisible)
+            .accessibilityHidden(!isChromeVisible)
         }
         .animation(.easeInOut(duration: 0.2), value: isChromeSuppressed)
         .onChange(of: scrubFraction) { _, fraction in
