@@ -46,4 +46,15 @@ final class VideoPlaybackPreferencesTests: XCTestCase {
         defaults.set(true, forKey: VideoPlaybackPreferences.autoPlayKey)
         XCTAssertTrue(VideoPlaybackPreferences.isAutoPlayEnabled(in: defaults))
     }
+
+    func testMutedDefaultsToFalseWhenNeverSet() {
+        XCTAssertFalse(VideoPlaybackPreferences.isMuted(in: defaults))
+    }
+
+    func testMutedPersistsAcrossReads() {
+        VideoPlaybackPreferences.setMuted(true, in: defaults)
+        XCTAssertTrue(VideoPlaybackPreferences.isMuted(in: defaults))
+        VideoPlaybackPreferences.setMuted(false, in: defaults)
+        XCTAssertFalse(VideoPlaybackPreferences.isMuted(in: defaults))
+    }
 }
