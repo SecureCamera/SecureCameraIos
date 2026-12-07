@@ -168,7 +168,7 @@ final class VideoPlayerViewModel: ObservableObject {
     /// True once the video has played to the end, so the transport can show a
     /// replay affordance instead of play/pause.
     @Published var didPlayToEnd = false
-    @Published var isMuted = false
+    @Published var isMuted = VideoPlaybackPreferences.isMuted()
 
     // Gallery action state (used by the inline detail player)
     @Published var isPoisonPillConfigured = false
@@ -283,6 +283,7 @@ final class VideoPlayerViewModel: ObservableObject {
     func toggleMute() {
         isMuted.toggle()
         player?.isMuted = isMuted
+        VideoPlaybackPreferences.setMuted(isMuted)
         scheduleHideControls()
     }
 
@@ -382,7 +383,10 @@ final class VideoPlayerViewModel: ObservableObject {
                 }
                 self.player = player
                 self.isLoading = false
-                // Carry the current mute state onto the freshly created player.
+                // Re-read the shared preference: this page's view model may have
+                // been created (pager preloading) before the user changed it on
+                // another video.
+                self.isMuted = VideoPlaybackPreferences.isMuted()
                 player.isMuted = self.isMuted
 
                 let autoPlay = VideoPlaybackPreferences.isAutoPlayEnabled()
