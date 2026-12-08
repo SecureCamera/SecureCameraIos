@@ -219,7 +219,6 @@ private struct VideoTransportBar: View {
         .padding(.vertical, 6)
         .glassTransportBackground()
         .padding(.horizontal, 24)
-        .sensoryFeedback(.impact(weight: .light), trigger: isPlaying)
     }
 }
 
