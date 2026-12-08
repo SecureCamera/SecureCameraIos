@@ -477,10 +477,10 @@ final class VideoPlayerViewModel: ObservableObject {
         NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime, object: playerItem)
             .sink { [weak self] _ in
                 guard let self = self else { return }
-                self.isPlaying = false
-                self.didPlayToEnd = true
-                self.showControls = true
-                logger.debug("Playback completed")
+                self.player?.seek(to: .zero)
+                self.player?.play()
+                self.isPlaying = true
+                logger.debug("Playback looped")
             }
             .store(in: &cancellables)
     }
