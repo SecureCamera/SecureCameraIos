@@ -140,6 +140,8 @@ struct ZoomableScrollView<Content: View>: UIViewRepresentable {
 
         internal init(isZoomed: Binding<Bool>, content: Content) {
             self.hostingController = UIHostingController(rootView: content)
+            // Not a child VC, so its safe-area insets go stale on rotation.
+            self.hostingController.safeAreaRegions = []
             self.isZoomedBinding = isZoomed
         }
 
