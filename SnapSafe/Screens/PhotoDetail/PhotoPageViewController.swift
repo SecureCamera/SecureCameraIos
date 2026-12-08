@@ -216,6 +216,11 @@ struct PhotoPageViewController: UIViewControllerRepresentable {
                 return
             }
 
+            // Stop every other video page so none resumes mid-file on return.
+            for (_, page) in viewControllerCache where page !== visibleVC {
+                (page as? InlineVideoHostingController)?.stopPlayback()
+            }
+
             DispatchQueue.main.async {
                 self.isZoomedBinding.wrappedValue = false
                 self.currentIndexBinding.wrappedValue = newIndex
@@ -287,7 +292,13 @@ class InlineVideoHostingController: UIHostingController<AnyView> {
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        viewModel.cleanup()
+        // The page now showing shares the audio session; don't deactivate it.
+        viewModel.cleanup(deactivatingAudioSession: false)
+    }
+
+    /// Tears playback down so the page starts from the beginning when shown again.
+    func stopPlayback() {
+        viewModel.cleanup(deactivatingAudioSession: false)
     }
 
     @MainActor required dynamic init?(coder aDecoder: NSCoder) {

@@ -5,6 +5,7 @@
 //  Created by Bill Booth on 5/26/25.
 //
 
+import AVFoundation
 import Foundation
 import SwiftUI
 import Logging
@@ -209,6 +210,9 @@ struct EnhancedPhotoDetailView: View {
         .navigationBarHidden(true)
         .supportedOrientations(.allButUpsideDown)
         .onAppear { viewModel.onAppear() }
+        .onDisappear {
+            try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        }
         .alert(
             "Delete Photo",
             isPresented: $viewModel.showDeleteConfirmation,
