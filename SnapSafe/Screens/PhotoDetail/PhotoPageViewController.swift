@@ -146,7 +146,8 @@ struct PhotoPageViewController: UIViewControllerRepresentable {
             if let photoDef = item.photoDef {
                 let hostingVC = PhotoDetailHostingController(
                     photo: photoDef,
-                    isZoomed: isZoomedBinding
+                    isZoomed: isZoomedBinding,
+                    chromeState: chromeState
                 )
                 vc = hostingVC
             } else if let videoDef = item.videoDef {
@@ -228,12 +229,17 @@ struct PhotoPageViewController: UIViewControllerRepresentable {
 // MARK: - Hosting Controller for a single photo page
 
 class PhotoDetailHostingController: UIHostingController<AnyView> {
-    init(photo: PhotoDef, isZoomed: Binding<Bool>) {
+    init(photo: PhotoDef, isZoomed: Binding<Bool>, chromeState: PagerChromeState) {
         let view = PhotoDetailView(
             photo: photo,
             onDelete: nil,
             onDismiss: nil,
-            isZoomed: isZoomed
+            isZoomed: isZoomed,
+            onSingleTap: {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    chromeState.isPhotoChromeVisible.toggle()
+                }
+            }
         )
         super.init(rootView: AnyView(view))
     }
