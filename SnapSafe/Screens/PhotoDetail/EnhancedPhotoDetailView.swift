@@ -181,6 +181,8 @@ struct EnhancedPhotoDetailView: View {
                     Spacer()
                 }
             }
+            .statusBarHidden(viewModel.isZoomed)
+            .animation(.easeInOut(duration: 0.2), value: viewModel.isZoomed)
             // Vertical dismiss gesture (gated inside handlers)
             .simultaneousGesture(
                 DragGesture(minimumDistance: 20)
