@@ -15,4 +15,6 @@ import Observation
 @Observable
 final class PagerChromeState {
     var isDismissDragging = false
+    /// Whether the photo toolbar and counter are shown; toggled by a single tap.
+    var isPhotoChromeVisible = true
 }

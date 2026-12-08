@@ -95,6 +95,14 @@ struct EnhancedPhotoDetailView: View {
         )
     }
 
+    private var isPhotoChromeHidden: Bool {
+        !viewModel.currentIsVideo && !chromeState.isPhotoChromeVisible
+    }
+
+    private var isPhotoToolbarVisible: Bool {
+        !viewModel.isDismissDragging && !isPhotoChromeHidden
+    }
+
     var body: some View {
         GeometryReader { geometry in
             ZStack {
@@ -129,13 +137,6 @@ struct EnhancedPhotoDetailView: View {
                     scale: viewModel.photoScaleEffect,
                     offset: viewModel.dragOffset
                 )
-                // A tap on the media brings the counter chip back (and restarts
-                // its auto-hide). Simultaneous so it never blocks the scroll
-                // view's double-tap zoom, horizontal paging, or dismiss drag.
-                .simultaneousGesture(
-                    TapGesture().onEnded { viewModel.showCounterThenAutoHide() }
-                )
-
                 // Floating toolbar — photos only. Video pages render their own
                 // glass controls (transport + actions) inside InlineVideoPlayerView.
                 // Each photo page reserves PhotoDetailLayout.bottomReserve at its
@@ -166,15 +167,15 @@ struct EnhancedPhotoDetailView: View {
                         )
                     }
                 }
-                .opacity(viewModel.isDismissDragging ? 0 : 1)
-                .allowsHitTesting(!viewModel.isDismissDragging)
-                .animation(.easeInOut(duration: 0.2), value: viewModel.isDismissDragging)
+                .opacity(isPhotoToolbarVisible ? 1 : 0)
+                .allowsHitTesting(isPhotoToolbarVisible)
+                .animation(.easeInOut(duration: 0.2), value: isPhotoToolbarVisible)
 
                 // Counter overlay
                 VStack {
                     PhotoCounterChip(
                         text: viewModel.currentPhotoDisplayText,
-                        opacity: viewModel.overlayOpacity
+                        opacity: viewModel.overlayOpacity * (isPhotoChromeHidden ? 0 : 1)
                     )
                     Spacer()
                 }
@@ -198,6 +199,9 @@ struct EnhancedPhotoDetailView: View {
                         ) { dismiss() }
                     }
             )
+            .onChange(of: chromeState.isPhotoChromeVisible) { _, visible in
+                if visible { viewModel.showCounterThenAutoHide() }
+            }
             .onChange(of: viewModel.isDismissDragging) { _, dragging in
                 chromeState.isDismissDragging = dragging
             }

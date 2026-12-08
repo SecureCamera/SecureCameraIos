@@ -20,15 +20,17 @@ struct PhotoDetailView: View {
 
     // Zoom state binding (shared with parent)
     @Binding var isZoomed: Bool
+    private let onSingleTap: (() -> Void)?
 
     // Initialize with a single photo
-    init(photo: PhotoDef, onDelete: ((PhotoDef) -> Void)? = nil, onDismiss: (() -> Void)? = nil, isZoomed: Binding<Bool> = .constant(false)) {
+    init(photo: PhotoDef, onDelete: ((PhotoDef) -> Void)? = nil, onDismiss: (() -> Void)? = nil, isZoomed: Binding<Bool> = .constant(false), onSingleTap: (() -> Void)? = nil) {
         _viewModel = StateObject(wrappedValue: PhotoDetailViewModel(
             photo: photo,
             onDelete: onDelete,
             onDismiss: onDismiss
         ))
         _isZoomed = isZoomed
+        self.onSingleTap = onSingleTap
     }
 
     var body: some View {
@@ -46,7 +48,8 @@ struct PhotoDetailView: View {
                     ZoomableScrollView(
                         minZoom: 1.0,
                         maxZoom: 6.0,
-                        isZoomed: $isZoomed
+                        isZoomed: $isZoomed,
+                        onSingleTap: onSingleTap
                     ) {
                         Image(uiImage: viewModel.displayedImage)
                             .resizable()
