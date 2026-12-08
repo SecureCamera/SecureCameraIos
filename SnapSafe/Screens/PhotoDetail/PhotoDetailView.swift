@@ -38,6 +38,25 @@ struct PhotoDetailView: View {
                 Color.black.opacity(0.05)
                     .edgesIgnoringSafeArea(.all)
 
+                // The zoom surface spans the whole screen; the toolbar overlays it.
+                if viewModel.isImageLoading {
+                    ProgressView("Loading...")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ZoomableScrollView(
+                        minZoom: 1.0,
+                        maxZoom: 6.0,
+                        isZoomed: $isZoomed
+                    ) {
+                        Image(uiImage: viewModel.displayedImage)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .rotationEffect(Angle(radians: viewModel.imageRotation))
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .ignoresSafeArea()
+                }
+
                 VStack(spacing: 0) {
                     // Photo counter at the top if we have multiple photos
                     if !viewModel.photoFiles.isEmpty {
@@ -53,29 +72,9 @@ struct PhotoDetailView: View {
                         scale: viewModel.currentScale,
                         isVisible: isZoomed
                     )
-                    // Centered image display with native UIScrollView zoom/pan
-                    if viewModel.isImageLoading {
-                        ProgressView("Loading...")
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    } else {
-                        ZoomableScrollView(
-                            minZoom: 1.0,
-                            maxZoom: 6.0,
-                            isZoomed: $isZoomed
-                        ) {
-                            Image(uiImage: viewModel.displayedImage)
-                                .resizable()
-                                .aspectRatio(contentMode: .fit)
-                                .rotationEffect(Angle(radians: viewModel.imageRotation))
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        // Reserve room for the floating action toolbar so the
-                        // image fits ABOVE it. Constant height → the image never
-                        // shifts when paging to/from a video. Collapses while
-                        // zoomed so the photo can use the full screen.
-                        .padding(.bottom, isZoomed ? 0 : PhotoDetailLayout.bottomReserve)
-                    }
+                    Spacer()
                 }
+                .allowsHitTesting(false)
             }
             .navigationBarTitle("Photo Detail", displayMode: .inline)
             .alert(

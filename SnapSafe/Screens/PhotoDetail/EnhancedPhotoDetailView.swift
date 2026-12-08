@@ -118,6 +118,8 @@ struct EnhancedPhotoDetailView: View {
                         }
                     }
                 )
+                // The pager spans the whole display, under the safe areas.
+                .ignoresSafeArea()
                 .onChange(of: viewModel.currentIndex) { _, newIndex in
                     viewModel.handleIndexChange(newIndex: newIndex)
                 }
