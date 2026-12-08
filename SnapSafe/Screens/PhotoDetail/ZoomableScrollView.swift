@@ -206,48 +206,21 @@ struct ZoomableScrollView<Content: View>: UIViewRepresentable {
             scrollView.zoom(to: rect, animated: true)
         }
 
-        // Handle bounds changes (e.g., rotation)
+        // Rotation or resize: reset to the centered, unzoomed state.
         fileprivate func handleBoundsChange(_ scrollView: UIScrollView) {
             guard hostingController.view != nil else { return }
 
-            // If zoomed, maintain the center point
-            if scrollView.zoomScale > scrollView.minimumZoomScale {
-                // Get the current center point in content coordinates
-                let centerX = scrollView.contentOffset.x + scrollView.bounds.width / 2
-                let centerY = scrollView.contentOffset.y + scrollView.bounds.height / 2
+            scrollView.setZoomScale(scrollView.minimumZoomScale, animated: false)
+            scrollView.contentInset = .zero
+            scrollView.contentOffset = .zero
+            if isZoomedBinding.wrappedValue {
+                DispatchQueue.main.async { self.isZoomedBinding.wrappedValue = false }
+            }
 
-                // Calculate the relative position (0-1)
-                let relativeX = centerX / scrollView.contentSize.width
-                let relativeY = centerY / scrollView.contentSize.height
-
-                // After layout, recalculate offset to maintain the same relative position
-                DispatchQueue.main.async { [weak scrollView] in
-                    guard let scrollView = scrollView else { return }
-
-                    // Calculate new center position
-                    let newCenterX = relativeX * scrollView.contentSize.width
-                    let newCenterY = relativeY * scrollView.contentSize.height
-
-                    // Calculate new offset
-                    let newOffsetX = max(0, min(newCenterX - scrollView.bounds.width / 2,
-                                                 scrollView.contentSize.width - scrollView.bounds.width))
-                    let newOffsetY = max(0, min(newCenterY - scrollView.bounds.height / 2,
-                                                 scrollView.contentSize.height - scrollView.bounds.height))
-
-                    scrollView.contentOffset = CGPoint(x: newOffsetX, y: newOffsetY)
-                    self.centerContentIfNeeded(scrollView)
-                }
-            } else {
-                // Not zoomed - reset offset and center using insets
-                // This prevents the content from being stuck to the top-left
+            DispatchQueue.main.async { [weak scrollView] in
+                guard let scrollView else { return }
                 scrollView.contentOffset = .zero
-
-                // Need to wait for layout to complete before centering
-                DispatchQueue.main.async { [weak scrollView] in
-                    guard let scrollView = scrollView else { return }
-                    scrollView.contentOffset = .zero
-                    self.centerContentIfNeeded(scrollView)
-                }
+                self.centerContentIfNeeded(scrollView)
             }
         }
 
