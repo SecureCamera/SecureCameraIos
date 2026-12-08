@@ -134,9 +134,9 @@ struct InlineVideoPlayerView: View {
             viewModel.loadActionState()
         }
         .onDisappear {
-            // Safety net for when the whole pager goes away (e.g. the detail
-            // view is popped). Swipes are handled by the hosting controller.
-            viewModel.cleanup()
+            // Fires when the pager drops a page two swipes away, so it must not
+            // touch the audio session the visible page is using.
+            viewModel.cleanup(deactivatingAudioSession: false)
         }
         .onChange(of: viewModel.showControls, initial: true) { _, visible in
             onControlsVisibilityChange?(visible)

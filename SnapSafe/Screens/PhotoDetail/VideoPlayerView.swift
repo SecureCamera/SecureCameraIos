@@ -228,7 +228,7 @@ final class VideoPlayerViewModel: ObservableObject {
         }
     }
 
-    func cleanup() {
+    func cleanup(deactivatingAudioSession: Bool = true) {
         hideControlsTask?.cancel()
         hideControlsTask = nil
         // Cancel any in-flight asset load so a slow decrypt can't auto-play
@@ -244,6 +244,10 @@ final class VideoPlayerViewModel: ObservableObject {
         player?.pause()
         isPlaying = false
         player = nil
+        currentTime = 0
+        didPlayToEnd = false
+
+        guard deactivatingAudioSession else { return }
 
         // Hand the audio session back so other audio (Music, podcasts) can
         // resume. Best-effort: log and move on if iOS refuses.
@@ -391,6 +395,7 @@ final class VideoPlayerViewModel: ObservableObject {
 
                 let autoPlay = VideoPlaybackPreferences.isAutoPlayEnabled()
                 if autoPlay {
+                    try? AVAudioSession.sharedInstance().setActive(true)
                     player.play()
                     self.isPlaying = true
                 } else {
