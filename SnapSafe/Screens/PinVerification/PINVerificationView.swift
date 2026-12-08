@@ -11,10 +11,6 @@ struct PINVerificationView: View {
     @StateObject private var viewModel = PINVerificationViewModel()
     @Environment(\.scenePhase) private var scenePhase
 
-    private var showUnlockButton: Bool {
-        !viewModel.pin.isEmpty || viewModel.isLoading
-    }
-
     private var shouldFocusField: Bool {
         scenePhase == .active && !viewModel.isLoading && viewModel.isPinTypeLoaded
     }
@@ -75,6 +71,8 @@ struct PINVerificationView: View {
                     viewModel.updatePIN(newValue)
                 }
 
+                unlockButton
+
                 if viewModel.showError {
                     Text(viewModel.errorMessage)
                         .foregroundStyle(.red)
@@ -98,16 +96,6 @@ struct PINVerificationView: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .safeAreaInset(edge: .bottom) {
-            if showUnlockButton {
-                unlockButton
-                    .padding(.vertical, 12)
-                    .frame(maxWidth: .infinity)
-                    .background(.bar)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .animation(.snappy, value: showUnlockButton)
         .task {
             viewModel.onAppear()
         }
