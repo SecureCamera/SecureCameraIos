@@ -53,6 +53,8 @@ struct ZoomableScrollView<Content: View>: UIViewRepresentable {
         scrollView.maximumZoomScale = maxZoom
         scrollView.delegate = context.coordinator
         scrollView.backgroundColor = .clear
+        // Full-screen scroll view: don't let UIKit add safe-area insets.
+        scrollView.contentInsetAdjustmentBehavior = .never
 
         // Enable simultaneous pan and pinch gestures (allows 2-finger pan during/after pinch)
         scrollView.panGestureRecognizer.maximumNumberOfTouches = 2

@@ -88,7 +88,8 @@ struct InlineVideoPlayerView: View {
             // Chrome — overlaid at the bottom so it never affects the video's
             // layout. Both bars are faded with opacity (never conditionally
             // rendered) so nothing reflows when they hide or mid-dismiss drag.
-            let isChromeVisible = viewModel.showControls && !isChromeSuppressed
+            // Also hidden while pinch-zoomed, matching the photo pages.
+            let isChromeVisible = viewModel.showControls && !isChromeSuppressed && !isZoomed
             VStack(spacing: 12) {
                 Spacer()
                     .allowsHitTesting(false)
@@ -121,6 +122,7 @@ struct InlineVideoPlayerView: View {
             .accessibilityHidden(!isChromeVisible)
         }
         .animation(.easeInOut(duration: 0.2), value: isChromeSuppressed)
+        .animation(.easeInOut(duration: 0.2), value: isZoomed)
         .onChange(of: scrubFraction) { _, fraction in
             if viewModel.isScrubbing { viewModel.scrub(toFraction: fraction) }
         }
