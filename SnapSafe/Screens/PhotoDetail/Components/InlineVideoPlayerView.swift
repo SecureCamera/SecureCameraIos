@@ -95,13 +95,11 @@ struct InlineVideoPlayerView: View {
                     .allowsHitTesting(false)
                 VideoTransportBar(
                     isPlaying: viewModel.isPlaying,
-                    didPlayToEnd: viewModel.didPlayToEnd,
                     isMuted: viewModel.isMuted,
                     currentTime: viewModel.currentTime,
                     duration: viewModel.duration,
                     fraction: $scrubFraction,
                     onPlayPause: { viewModel.togglePlayback() },
-                    onReplay: { viewModel.replay() },
                     onToggleMute: { viewModel.toggleMute() },
                     onScrubBegan: { viewModel.beginScrubbing() },
                     onScrubEnded: { viewModel.endScrubbing(atFraction: scrubFraction) }
@@ -162,33 +160,26 @@ struct InlineVideoPlayerView: View {
 
 private struct VideoTransportBar: View {
     let isPlaying: Bool
-    let didPlayToEnd: Bool
     let isMuted: Bool
     let currentTime: TimeInterval
     let duration: TimeInterval?
     @Binding var fraction: Double
     let onPlayPause: () -> Void
-    let onReplay: () -> Void
     let onToggleMute: () -> Void
     let onScrubBegan: () -> Void
     let onScrubEnded: () -> Void
 
-    private var leadingIcon: String {
-        if didPlayToEnd { return "arrow.counterclockwise" }
-        return isPlaying ? "pause.fill" : "play.fill"
-    }
-
     var body: some View {
         HStack(spacing: 12) {
-            Button(action: didPlayToEnd ? onReplay : onPlayPause) {
-                Image(systemName: leadingIcon)
+            Button(action: onPlayPause) {
+                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                     .font(.title3)
                     .foregroundStyle(.primary)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(didPlayToEnd ? "Replay" : (isPlaying ? "Pause" : "Play"))
+            .accessibilityLabel(isPlaying ? "Pause" : "Play")
 
             Text(currentTime.formattedTime)
                 .font(.caption)

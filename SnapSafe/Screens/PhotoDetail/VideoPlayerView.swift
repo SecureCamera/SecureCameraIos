@@ -164,9 +164,6 @@ final class VideoPlayerViewModel: ObservableObject {
     @Published var duration: TimeInterval? = nil
     @Published var error: Error? = nil
     @Published var isScrubbing = false
-    /// True once the video has played to the end, so the transport can show a
-    /// replay affordance instead of play/pause.
-    @Published var didPlayToEnd = false
     @Published var isMuted = VideoPlaybackPreferences.isMuted()
 
     // Gallery action state (used by the inline detail player)
@@ -216,7 +213,6 @@ final class VideoPlayerViewModel: ObservableObject {
         // A page that was cleaned up (swiped away) and is coming back has
         // player == nil; show the spinner while we reload rather than a blank page.
         isLoading = true
-        didPlayToEnd = false
 
         loadTask = Task { [weak self] in
             await self?.loadVideoAsset()
@@ -244,7 +240,6 @@ final class VideoPlayerViewModel: ObservableObject {
         isPlaying = false
         player = nil
         currentTime = 0
-        didPlayToEnd = false
 
         guard deactivatingAudioSession else { return }
 
@@ -268,18 +263,6 @@ final class VideoPlayerViewModel: ObservableObject {
             player?.play()
         }
         isPlaying = !isPlaying
-        didPlayToEnd = false
-        scheduleHideControls()
-    }
-
-    /// Restarts playback from the beginning. Used by the replay affordance the
-    /// transport shows once the video has played to the end.
-    func replay() {
-        guard let player else { return }
-        didPlayToEnd = false
-        player.seek(to: .zero)
-        player.play()
-        isPlaying = true
         scheduleHideControls()
     }
 
@@ -477,6 +460,7 @@ final class VideoPlayerViewModel: ObservableObject {
         NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime, object: playerItem)
             .sink { [weak self] _ in
                 guard let self = self else { return }
+                // Videos loop by default.
                 self.player?.seek(to: .zero)
                 self.player?.play()
                 self.isPlaying = true
@@ -504,7 +488,6 @@ final class VideoPlayerViewModel: ObservableObject {
         guard let duration, let player else { isScrubbing = false; return }
         let target = max(0, min(duration, duration * fraction))
         currentTime = target
-        if target < duration { didPlayToEnd = false }
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600)) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
