@@ -99,7 +99,6 @@ struct VideoPlayerView: View {
                 }
             }
             .animation(.easeInOut, value: viewModel.showControls)
-            .sensoryFeedback(.impact(weight: .light), trigger: viewModel.isPlaying)
         }
         .onTapGesture {
             viewModel.toggleControls()
